@@ -7,6 +7,7 @@ function LandingPage(){
     const BASEURL = "http://127.0.0.1:5000"
     const [selectedRegion,setSelectedRegion] = useState('NA')
     const [input, setInput] = useState('')
+    const gameLimit = 50
 
     const handleSearch = async () => {
         const parts = input.split('#')
@@ -16,7 +17,7 @@ function LandingPage(){
         const response = await fetch(`${BASEURL}/api/lookup_player`,{
             method: `POST`,
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({selectedRegion,gameName,tagline})
+            body: JSON.stringify({selectedRegion,gameName,tagline,gameLimit})
         })
         
         console.log("Response:", response)

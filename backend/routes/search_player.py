@@ -2,6 +2,10 @@ from flask import Blueprint, jsonify,request
 import os
 from dotenv import load_dotenv
 import requests
+import psycopg2
+import time
+from psycopg2.extras import RealDictCursor
+from psycopg2.extras import Json
 
 search_player_bp = Blueprint('search_player', __name__)
 load_dotenv()
@@ -48,13 +52,23 @@ PLATFORM_MAP = {
     "TW": "tw2",
     "VN": "vn2"
 }
+
+def get_conn():
+    return psycopg2.connect(
+        dbname=os.getenv("DB_NAME"),
+        user=os.getenv("DB_USER"),
+        password=os.getenv("DB_PASSWORD"),
+        host=os.getenv("DB_HOST"),
+        port=os.getenv("DB_PORT"),
+        cursor_factory=RealDictCursor,
+    )
+
 def account_region(match_region: str) -> str:
     return "asia" if match_region == "sea" else match_region
 
 @search_player_bp.route('/api/lookup_player', methods=['POST'])
 def lookup_player():
     print("LOOKUP ROUTE HIT")
-    match_count_limiter = 20
     data = request.get_json()
 
     server = data['selectedRegion']
@@ -63,30 +77,87 @@ def lookup_player():
     game_name = data['gameName']
     tagline = data['tagline']
 
-    accountv1_url = f"https://{acc_region}.api.riotgames.com/riot/account/v1/accounts/by-riot-id/{game_name}/{tagline}?api_key={api_key}"
+    conn = get_conn()
+    cursor = conn.cursor(cursor_factory=RealDictCursor)
+    cursor.execute("SELECT * FROM summoners WHERE game_name = %s and tagline = %s and server =%s", (game_name,tagline,server))
+    summoner = cursor.fetchone()
 
+    if summoner is None:
+        accountv1_url = f"https://{acc_region}.api.riotgames.com/riot/account/v1/accounts/by-riot-id/{game_name}/{tagline}?api_key={api_key}"
+        puuid = requests.get(accountv1_url).json()["puuid"]
 
-    puuid_res = requests.get(accountv1_url).json()
-    puuid = puuid_res["puuid"]
+        cursor.execute("""
+            INSERT INTO summoners (puuid, game_name, tagline, server)
+            VALUES (%s, %s, %s, %s)
+            ON CONFLICT (puuid) DO NOTHING
+        """, (puuid, game_name, tagline, server))
+        conn.commit()
+    else:
+        puuid = summoner["puuid"]
 
-    matchv5_url = f"https://{match_region}.api.riotgames.com/lol/match/v5/matches/by-puuid/{puuid}/ids?start=0&count={match_count_limiter}&api_key={api_key}"
-
-    matches = requests.get(matchv5_url).json()
-
-    match_data = requests.get(f"https://{match_region}.api.riotgames.com/lol/match/v5/matches/{matches[0]}?api_key={api_key}").json()
-    print(match_data["info"].keys())
-    print(match_data["info"]["participants"][0])
-
-    for match_id in matches:
-        match_url = f"https://{match_region}.api.riotgames.com/lol/match/v5/matches/{match_id}?api_key={api_key}"
-        match_data = requests.get(match_url).json()
 
     platform = PLATFORM_MAP[server]
     leaguev4_url = f"https://{platform}.api.riotgames.com/lol/league/v4/entries/by-puuid/{puuid}?api_key={api_key}"
     entries = requests.get(leaguev4_url).json()
-    print(entries)
 
+    if isinstance(entries, list):
+        for entry in entries:
+            cursor.execute("""
+                SELECT lp, wins, losses FROM ranked_snapshots
+                WHERE puuid = %s and queue_type = %s
+                ORDER BY captured_at DESC LIMIT 1
+            """,(puuid, entry["queueType"]))
+            last = cursor.fetchone()
+
+            if last is None or (last["lp"], last["wins"], last["losses"]) != (entry["leaguePoints"], entry["wins"], entry["losses"]):
+                cursor.execute("""
+                    INSERT INTO ranked_snapshots
+                        (puuid, queue_type, tier, division, lp, wins, losses)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s)
+                """,(puuid, entry["queueType"], entry["tier"], entry["rank"], entry["leaguePoints"], entry["wins"], entry["losses"]))
+            conn.commit
+
+    match_count_limiter = data['gameLimit']
+
+    matchv5_url = f"https://{match_region}.api.riotgames.com/lol/match/v5/matches/by-puuid/{puuid}/ids?start=0&count={match_count_limiter}&api_key={api_key}"
+    matches = requests.get(matchv5_url).json()
+
+    cursor.execute(
+        "SELECT match_id FROM summoner_matches WHERE puuid = %s AND match_id = ANY(%s)",
+        (puuid, matches)
+    )
+    rows = cursor.fetchall()
+    saved_ids = {row["match_id"] for row in rows}
+    new_ids = {m for m in matches if m not in saved_ids}
+
+    for match_id in new_ids:
+        match_url = f"https://{match_region}.api.riotgames.com/lol/match/v5/matches/{match_id}?api_key={api_key}"
+        res = requests.get(match_url)
     
-    
+        if res.status_code == 429:
+                time.sleep(int(res.headers.get("Retry-After", 5)))
+                res = requests.get(match_url)
+
+        if res.status_code != 200:
+            continue
+
+        match_data = res.json()
+        me = next(p for p in match_data["info"]["participants"] if p["puuid"] == puuid)
+
+        cursor.execute("""
+            INSERT INTO cached_matches (match_id,raw)
+            VALUES (%s,%s)
+            ON CONFLICT (match_id) DO NOTHING
+        """,(match_id, Json(match_data)))
+
+        cursor.execute("""
+            INSERT INTO summoner_matches (puuid, match_id, champion, kills, deaths, assists, win, game_creation, queue_id)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+            ON CONFLICT (puuid, match_id) DO NOTHING
+        """,(puuid, match_id, me["championName"], me["kills"], me["deaths"], me["assists"], me["win"], match_data["info"]["gameCreation"], match_data["info"]["queueId"]))
+        conn.commit()
+
+    cursor.close()
+    conn.close()
 
     return jsonify(match_region, game_name, tagline)
