@@ -98,10 +98,10 @@ def lookup_player():
 
     platform = PLATFORM_MAP[server]
     leaguev4_url = f"https://{platform}.api.riotgames.com/lol/league/v4/entries/by-puuid/{puuid}?api_key={api_key}"
-    entries = requests.get(leaguev4_url).json()
-
-    if isinstance(entries, list):
-        for entry in entries:
+    entries = requests.get(leaguev4_url)
+    
+    if entries.status_code == 200:
+        for entry in entries.json():
             cursor.execute("""
                 SELECT lp, wins, losses FROM ranked_snapshots
                 WHERE puuid = %s and queue_type = %s
@@ -115,7 +115,19 @@ def lookup_player():
                         (puuid, queue_type, tier, division, lp, wins, losses)
                     VALUES (%s,%s,%s,%s,%s,%s,%s)
                 """,(puuid, entry["queueType"], entry["tier"], entry["rank"], entry["leaguePoints"], entry["wins"], entry["losses"]))
-            conn.commit
+            conn.commit()
+
+    summonerv4_url = f"https://{platform}.api.riotgames.com/lol/summoner/v4/summoners/by-puuid/{puuid}?api_key={api_key}"
+    res = requests.get(summonerv4_url)
+
+    if res.status_code == 200:
+        info = res.json()
+        cursor.execute("""
+            UPDATE summoners
+            SET profile_icon_id = %s, summoner_level = %s
+            WHERE puuid = %s
+        """, (info["profileIconId"], info["summonerLevel"], puuid))
+        conn.commit()
 
     match_count_limiter = data['gameLimit']
 
