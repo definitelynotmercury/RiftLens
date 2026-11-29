@@ -84,7 +84,19 @@ def lookup_player():
 
     if summoner is None:
         accountv1_url = f"https://{acc_region}.api.riotgames.com/riot/account/v1/accounts/by-riot-id/{game_name}/{tagline}?api_key={api_key}"
-        puuid = requests.get(accountv1_url).json()["puuid"]
+        account_res = requests.get(accountv1_url)
+
+        if account_res.status_code == 404:
+            cursor.close()
+            conn.close()
+            return jsonify({"error": "not_found"}), 404
+
+        if account_res.status_code != 200:
+            cursor.close()
+            conn.close()
+            return jsonify({"error": "riot_api_error"}), 502
+
+        puuid = account_res.json()["puuid"]
 
         cursor.execute("""
             INSERT INTO summoners (puuid, game_name, tagline, server)

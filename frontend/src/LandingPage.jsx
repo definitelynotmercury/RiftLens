@@ -37,6 +37,10 @@ function LandingPage(){
         if (response.ok) {
             console.log("NAVIGATING")
             navigate('/PlayerProfile')
+        } else if (response.status === 404){
+            navigate('/NoPlayerFoundPage', {
+                state: { gameName, tagline, region: selectedRegion }
+            })
         }
             }
 

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import LandingPage from './LandingPage'
 import PlayerProfile from './PlayerProfile'
+import NoPlayerFoundPage from './NoPlayerFoundPage'
 import{BrowserRouter, Routes, Route} from 'react-router-dom'
 function App() {
 
@@ -9,6 +10,7 @@ function App() {
       <Routes>
         <Route path="/" element={<LandingPage />}></Route>
         <Route path="/PlayerProfile" element={<PlayerProfile/>}></Route>
+        <Route path="/NoPlayerFoundPage" element={<NoPlayerFoundPage/>}></Route>
       </Routes>
     </BrowserRouter>
   )
