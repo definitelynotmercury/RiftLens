@@ -1,6 +1,6 @@
 
 import kindredImg from './assets/Kindred_0.jpg'; 
-import { useState } from 'react';
+import { useState, useEffect } from "react"
 import { useNavigate } from 'react-router-dom'
 import { Search } from 'lucide-react'
 function LandingPage(){
@@ -35,8 +35,7 @@ function LandingPage(){
         console.log("Status:", response.status)
 
         if (response.ok) {
-            console.log("NAVIGATING")
-            navigate('/PlayerProfile')
+            navigate(`/player/${selectedRegion}/${encodeURIComponent(gameName)}/${encodeURIComponent(tagline)}`)
         } else if (response.status === 404){
             navigate('/NoPlayerFoundPage', {
                 state: { gameName, tagline, region: selectedRegion }

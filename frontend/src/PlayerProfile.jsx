@@ -1,7 +1,45 @@
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Search } from 'lucide-react'
+import { useParams, useSearchParams } from "react-router-dom"
+
+const QUEUE_NAMES = {
+    RANKED_SOLO_5x5: "Ranked Solo/Duo",
+    RANKED_FLEX_SR: "Ranked Flex",
+}
+
 function PlayerProfile(){
+    const BASEURL = "http://127.0.0.1:5000"
+    const { region, gameName, tagline } = useParams()
+    const [searchParams] = useSearchParams()
+    const games = searchParams.get("games") || 50
+
+    const [player, setPlayer] = useState(null)
+    const [loading, setLoading] = useState(true)
     const [selectedRegion,setSelectedRegion] = useState('NA')
+    const [ddVersion, setDdVersion] = useState('')
+
+    useEffect(()=>{
+        async function loadPlayer(){
+            const res = await fetch(`${BASEURL}/api/player/${region}/${encodeURIComponent(gameName)}/${encodeURIComponent(tagline)}?games=${games}`);
+            const data = await res.json()
+            console.log(data);
+            setPlayer(data);
+            setLoading(false);
+        }
+        loadPlayer();
+    },[region, gameName, tagline, games])
+
+    useEffect(() => {
+        async function loadVersion(){
+            const res = await fetch("https://ddragon.leagueoflegends.com/api/versions.json")
+            const versions = await res.json()
+            console.log(versions[0])
+            setDdVersion(versions[0])
+        }
+        loadVersion()
+    }, [])
+
+    if (loading) return <p className="p-8 text-[#ede7db]">Loading…</p>
     return(
         <>
         <div className="min-h-screen w-full bg-[#050d15] text-[#ede7db]">
@@ -34,28 +72,48 @@ function PlayerProfile(){
                 </div> 
                 <div className="h-30  gap-3 py-4 flex flex-col md:flex-row md:items-center md:justify-between">
                     <div className="flex flex-row gap-3">
-                        <p>profile</p>
+                        {ddVersion && (
+                            <img
+                                src={`https://ddragon.leagueoflegends.com/cdn/${ddVersion}/img/profileicon/${player.profileIconId}.png`}
+                                alt="Profile icon"
+                                className="h-20 w-20 rounded border border-[#202d3a]"
+                            />
+                        )}
                         <div className="flex flex-col gap-1">
                             <div className="flex flex-row gap-3 font-display">
-                                <p className="text-4xl font-bold text-[#ede7db]">btwimnotmercury</p>
-                                <p className="text-4xl font-bold text-[#8d9aa7]">#Merc</p>
+                                <p className="text-4xl font-bold text-[#ede7db]">{player.gameName}</p>
+                                <p className="text-4xl font-bold text-[#8d9aa7]">#{player.tagline}</p>
                             </div>
-                            <p className="text-[#8d9aa7]">SEA</p>
+                            <p className="text-[#8d9aa7]">{player.region} • {player.gamesLoaded} recent games loaded</p>
                         </div>
                     </div>
-                    <div className="bg-[#0c1620] p-4 rounded border border-[#202d3a]">
-                        <p>Queue Type</p>
-                        <div className="flex flex-row gap-3">
-                            <p>Rank · </p>
-                            <p>LP</p>
-                        </div>
-                        <div className="flex flex-row gap-3">
-                            <p>Wins </p>
-                            <p>Loss </p>
-                            <p>Percent </p>
-                        </div>
-                        
+                    <div className="flex flex-row gap-3">
+                        {player.ranked.map(q => (
+                            <div key={q.queue_type} className="bg-[#0c1620] p-4 rounded border border-[#202d3a]">
+                                <p>{QUEUE_NAMES[q.queue_type]}</p>
+                                <div className="flex flex-row gap-3">
+                                    <p>{q.tier} {q.division} · </p>
+                                    <p>{q.lp} LP</p>
+                                </div>
+                                <div className="flex flex-row gap-3">
+                                    <p>{q.wins}W</p>
+                                    <p>{q.losses}L</p>
+                                    <p>{Math.round(q.wins / (q.wins + q.losses) * 100)}%</p>
+                                </div>
+                            </div>
+                        ))}
                     </div>
+                </div>
+                <div className="flex flex-row gap-2 mb-4">
+                    {[20, 50, 100].map(n => (
+                        <button
+                            key={n}
+                            onClick={() => setSearchParams({ games: n })}
+                            className={`rounded border border-[#202d3a] px-4 py-2 text-sm ${Number(games) === n ? 'bg-[#162230] text-[#ede7db] font-bold' : 'text-[#8d9aa7]'}`}
+                        >
+                            {n} games
+                        </button>
+                    ))}
                 </div>
             </div>
         </div>

@@ -184,4 +184,56 @@ def lookup_player():
     cursor.close()
     conn.close()
 
-    return jsonify(match_region, game_name, tagline)
+    return jsonify(puuid,match_region, game_name, tagline)
+
+@search_player_bp.route('/api/player/<region>/<game_name>/<tagline>', methods=['GET'])
+def get_player(region, game_name, tagline):
+    games = request.args.get("games", 50, type=int)
+    conn = get_conn()
+    cursor = conn.cursor()
+
+    cursor.execute("""
+        SELECT puuid, game_name, tagline, server, profile_icon_id, summoner_level
+        FROM summoners
+        WHERE server = %s and lower(game_name) = lower(%s) and lower(tagline) = lower(%s)
+    """,(region, game_name, tagline))
+    summoner = cursor.fetchone()
+
+    if summoner is None:
+        return jsonify({"error": "not_found"}), 404
+
+    ranked = []
+    if summoner is not None:
+        cursor.execute("""
+            SELECT DISTINCT ON (queue_type)
+                   queue_type, tier, division, lp, wins, losses
+            FROM ranked_snapshots
+            WHERE puuid = %s
+            ORDER BY queue_type, captured_at DESC
+        """, (summoner["puuid"],))
+        ranked = cursor.fetchall()
+
+    cursor.execute("""
+            SELECT count(*) AS games_loaded FROM (
+                SELECT 1 FROM summoner_matches
+                WHERE puuid = %s
+                ORDER BY game_creation DESC
+                LIMIT %s
+            ) AS latest
+        """, (summoner["puuid"], games))
+    games_loaded = cursor.fetchone()["games_loaded"]
+
+
+    cursor.close()
+    conn.close()
+
+    return jsonify({
+        "puuid": summoner["puuid"],
+        "gameName": summoner["game_name"],
+        "tagline": summoner["tagline"],
+        "region": summoner["server"],
+        "profileIconId": summoner["profile_icon_id"],
+        "summonerLevel": summoner["summoner_level"],
+        "ranked": ranked,
+        "gamesLoaded": games_loaded,
+    })

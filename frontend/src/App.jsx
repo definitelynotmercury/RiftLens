@@ -9,7 +9,7 @@ function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<LandingPage />}></Route>
-        <Route path="/PlayerProfile" element={<PlayerProfile/>}></Route>
+        <Route path="/player/:region/:gameName/:tagline" element={<PlayerProfile />}></Route>
         <Route path="/NoPlayerFoundPage" element={<NoPlayerFoundPage/>}></Route>
       </Routes>
     </BrowserRouter>

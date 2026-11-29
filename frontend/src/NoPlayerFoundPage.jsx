@@ -38,8 +38,7 @@ function NoPlayerFoundPage(){
         console.log("Status:", response.status)
 
         if (response.ok) {
-            console.log("NAVIGATING")
-            navigate('/PlayerProfile')
+            navigate(`/player/${selectedRegion}/${encodeURIComponent(gameName)}/${encodeURIComponent(tagline)}`)
         } else if (response.status === 404){
             navigate('/NoPlayerFoundPage', {
                 state: { gameName, tagline, region: selectedRegion }
