@@ -1,2 +1,6 @@
 @import "tailwindcss";
 
+@theme {
+  --font-display: "Barlow Condensed", sans-serif;
+  --font-sans: "Barlow", sans-serif;
+}

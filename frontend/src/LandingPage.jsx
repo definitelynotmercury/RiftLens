@@ -2,17 +2,28 @@
 import kindredImg from './assets/Kindred_0.jpg'; 
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom'
+import { Search } from 'lucide-react'
 function LandingPage(){
     const navigate = useNavigate()
     const BASEURL = "http://127.0.0.1:5000"
     const [selectedRegion,setSelectedRegion] = useState('NA')
     const [input, setInput] = useState('')
+    const [errorMessage, setErrorMessage] = useState('')
+    const [showError, setShowError] = useState(false)
     const gameLimit = 50
 
     const handleSearch = async () => {
+        setShowError(false)
+
         const parts = input.split('#')
-        const gameName = parts[0]
-        const tagline = parts[1]
+        const gameName = parts[0].trim()
+        const tagline = parts[1]?.trim()
+
+        if (parts.length !== 2 || !gameName || !tagline) {
+            setErrorMessage('Use your full Riot ID, e.g. Faker#KR1')
+            setShowError(true)
+            return
+        }
 
         const response = await fetch(`${BASEURL}/api/lookup_player`,{
             method: `POST`,
@@ -68,31 +79,36 @@ function LandingPage(){
                     </select>
                     <input
                         type="text"
+                        value={input}
                         placeholder="Game name #TAG"
                         className="flex-1 bg-transparent px-3 text-white placeholder:text-gray-400 outline-none"
                         onChange={(e) => setInput(e.target.value)}
                     />
-                    <button className="rounded bg-[#d9b36a] px-5 py-3 font-medium text-black" onClick={handleSearch}>
+                    <button className="flex items-center gap-2 rounded bg-[#d9b36a] px-5 py-3 font-medium text-black" onClick={handleSearch}>
+                    <Search size={16} />
                         Analyze
                     </button>
                     </div>
+                    {showError && (
+                        <p className="text-[#e54a51] text-sm">{errorMessage}</p>
+                    )}
 
                 </div>
                 <div className='flex flex-col md:flex-row mx-auto max-w-6xl px-6' >
-                        <div className='p-8 flex-1 bg-[#0d1822] border border-white/10'>
-                            <p className='text-[#d9b36a] text-lg font-bold'>Performance</p>
-                            <p className='text-[#ede7db] text-sm'>Champion pool, matchup winrates, item builds,</p>
-                            <p className='text-[#ede7db] text-sm'> optimal game length, and the enemies you lose to no matter what you pick.</p>
+                        <div className='p-8 flex-1 bg-[#0e1823] border border-white/10'>
+                            <p className='font-display text-[#d9b36a] text-lg font-bold'>PERFORMANCE</p>
+                            <p className='font-sans text-[#85909f] text-sm'>Champion pool, matchup winrates, item builds,</p>
+                            <p className='font-sans text-[#85909f] text-sm'> optimal game length, and the enemies you lose to no matter what you pick.</p>
                         </div>
-                        <div className='p-8 flex-1 bg-[#0d1822] border px-6 border-white/10'>
-                            <p className='text-[#d9b36a] text-lg font-bold'>Behavior</p>
-                            <p className='text-[#ede7db] text-sm'>Sessions, time-of-day heatmap, loss-streak</p>
-                            <p className='text-[#ede7db] text-sm'>patterns, LP trajectory, and a stable pick drawn from your own games.</p>
+                        <div className='p-8 flex-1 bg-[#0e1823] border px-6 border-white/10'>
+                            <p className='font-display text-[#d9b36a] text-lg font-bold'>BEHAVIOR</p>
+                            <p className='font-sans text-[#85909f] text-sm'>Sessions, time-of-day heatmap, loss-streak</p>
+                            <p className='font-sans text-[#85909f] text-sm'>patterns, LP trajectory, and a stable pick drawn from your own games.</p>
                         </div>
-                        <div className='p-8 flex-1 bg-[#0d1822] border px-6 border-white/10'>
-                            <p className='text-[#d9b36a] text-lg font-bold'>Match history</p>
-                            <p className='text-[#ede7db] text-sm'>Every game with KDA, CS/min, build, spells, runes,</p>
-                            <p className='text-[#ede7db] text-sm'>kill participation, vision, and the full ten-player lobby.</p>
+                        <div className='p-8 flex-1 bg-[#0e1823] border px-6 border-white/10'>
+                            <p className='font-display text-[#d9b36a] text-lg font-bold'>MATCH HISTORY</p>
+                            <p className='font-sans text-[#85909f] text-sm'>Every game with KDA, CS/min, build, spells, runes,</p>
+                            <p className='font-sans text-[#85909f] text-sm'>kill participation, vision, and the full ten-player lobby.</p>
                         </div>
 
                     </div>
