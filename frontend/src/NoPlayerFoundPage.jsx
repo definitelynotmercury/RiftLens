@@ -12,10 +12,8 @@ function NoPlayerFoundPage(){
     const [showError, setShowError] = useState(false)
 
     const navigate = useNavigate()
-    const BASEURL = "http://127.0.0.1:5000"
-    const gameLimit = 50
 
-    const handleSearch = async () => {
+    const handleSearch = () => {
         setShowError(false)
 
         const parts = input.split('#')
@@ -28,23 +26,8 @@ function NoPlayerFoundPage(){
             return
         }
 
-        const response = await fetch(`${BASEURL}/api/lookup_player`,{
-            method: `POST`,
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({selectedRegion,gameName,tagline,gameLimit})
-        })
-        
-        console.log("Response:", response)
-        console.log("Status:", response.status)
-
-        if (response.ok) {
-            navigate(`/player/${selectedRegion}/${encodeURIComponent(gameName)}/${encodeURIComponent(tagline)}`)
-        } else if (response.status === 404){
-            navigate('/NoPlayerFoundPage', {
-                state: { gameName, tagline, region: selectedRegion }
-            })
-        }
-            }
+        navigate(`/player/${selectedRegion}/${encodeURIComponent(gameName)}/${encodeURIComponent(tagline)}`)
+    }
     return (
     <>
         <div className=" min-h-screen w-full bg-[#050d15] text-[#ede7db]">
