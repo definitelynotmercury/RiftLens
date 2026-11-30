@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react"
 import { Search } from 'lucide-react'
-import { useParams, useSearchParams } from "react-router-dom"
+import { useParams, useSearchParams, useNavigate } from "react-router-dom"
 
 const QUEUE_NAMES = {
     RANKED_SOLO_5x5: "Ranked Solo/Duo",
@@ -11,6 +11,7 @@ function PlayerProfile(){
     const BASEURL = "http://127.0.0.1:5000"
     const { region, gameName, tagline } = useParams()
     const [searchParams] = useSearchParams()
+    const navigate = useNavigate()
     const games = searchParams.get("games") || 50
 
     const [player, setPlayer] = useState(null)
@@ -20,11 +21,23 @@ function PlayerProfile(){
 
     useEffect(()=>{
         async function loadPlayer(){
-            const res = await fetch(`${BASEURL}/api/player/${region}/${encodeURIComponent(gameName)}/${encodeURIComponent(tagline)}?games=${games}`);
+            setLoading(true)
+
+            const lookup = await fetch(`${BASEURL}/api/lookup_player`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ selectedRegion: region, gameName, tagline, gameLimit: Number(games) })
+            })
+
+            if (lookup.status === 404) {
+                navigate('/NoPlayerFoundPage', { state: { gameName, tagline, region } })
+                return
+            }
+
+            const res = await fetch(`${BASEURL}/api/player/${region}/${encodeURIComponent(gameName)}/${encodeURIComponent(tagline)}?games=${games}`)
             const data = await res.json()
-            console.log(data);
-            setPlayer(data);
-            setLoading(false);
+            setPlayer(data)
+            setLoading(false)
         }
         loadPlayer();
     },[region, gameName, tagline, games])
@@ -39,7 +52,33 @@ function PlayerProfile(){
         loadVersion()
     }, [])
 
-    if (loading) return <p className="p-8 text-[#ede7db]">Loading…</p>
+    if (loading) return (
+        <div className="min-h-screen w-full bg-[#050d15]">
+            <div className="mx-auto max-w-[1280px] px-4 py-8">
+                <div className="flex flex-row gap-4 animate-pulse">
+                    <div className="h-20 w-20 rounded bg-[#0e1823]" />
+                    <div className="flex flex-col gap-2 pt-2">
+                        <div className="h-8 w-56 rounded bg-[#0e1823]" />
+                        <div className="h-4 w-40 rounded bg-[#0e1823]" />
+                    </div>
+                </div>
+
+                <p className="mt-6 text-xs font-bold uppercase tracking-widest text-[#d9b36a]">
+                    Pulling matches from the Riot API — larger histories can take a minute on development keys
+                </p>
+
+                <div className="mt-6 h-10 w-[512px] max-w-full rounded bg-[#0e1823] animate-pulse" />
+
+                <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3 animate-pulse">
+                    <div className="h-28 rounded bg-[#0e1823]" />
+                    <div className="h-28 rounded bg-[#0e1823]" />
+                    <div className="h-28 rounded bg-[#0e1823]" />
+                </div>
+
+                <div className="mt-6 h-96 rounded bg-[#0e1823] animate-pulse" />
+            </div>
+        </div>
+    )
     return(
         <>
         <div className="min-h-screen w-full bg-[#050d15] text-[#ede7db]">

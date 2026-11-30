@@ -12,7 +12,7 @@ function LandingPage(){
     const [showError, setShowError] = useState(false)
     const gameLimit = 50
 
-    const handleSearch = async () => {
+    const handleSearch = () => {
         setShowError(false)
 
         const parts = input.split('#')
@@ -25,23 +25,8 @@ function LandingPage(){
             return
         }
 
-        const response = await fetch(`${BASEURL}/api/lookup_player`,{
-            method: `POST`,
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({selectedRegion,gameName,tagline,gameLimit})
-        })
-        
-        console.log("Response:", response)
-        console.log("Status:", response.status)
-
-        if (response.ok) {
-            navigate(`/player/${selectedRegion}/${encodeURIComponent(gameName)}/${encodeURIComponent(tagline)}`)
-        } else if (response.status === 404){
-            navigate('/NoPlayerFoundPage', {
-                state: { gameName, tagline, region: selectedRegion }
-            })
-        }
-            }
+        navigate(`/player/${selectedRegion}/${encodeURIComponent(gameName)}/${encodeURIComponent(tagline)}`)
+    }
 
     return(
         <>
