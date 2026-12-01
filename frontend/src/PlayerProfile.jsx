@@ -7,6 +7,13 @@ const QUEUE_NAMES = {
     RANKED_FLEX_SR: "Ranked Flex",
 }
 
+const getWinrateColor = (wr) => {
+  if (wr >= 60) return "text-[#4a90e2]";   //blue
+  if (wr >= 50) return "text-[#2dd4bf]";   // neutral
+  if (wr >= 45) return "text-[#fbbf24]";   // amber
+  return "text-[#f87171]";                  // red
+};
+
 function PlayerProfile(){
     const BASEURL = "http://127.0.0.1:5000"
     const { region, gameName, tagline } = useParams()
@@ -127,20 +134,26 @@ function PlayerProfile(){
                         </div>
                     </div>
                     <div className="flex flex-row gap-3">
-                        {player.ranked.map(q => (
-                            <div key={q.queue_type} className="bg-[#0c1620] p-4 rounded border border-[#202d3a]">
-                                <p>{QUEUE_NAMES[q.queue_type]}</p>
-                                <div className="flex flex-row gap-3">
-                                    <p>{q.tier} {q.division} · </p>
-                                    <p>{q.lp} LP</p>
+                        {player.ranked.map(q => {
+                            const total = q.wins + q.losses;
+                            const winrate = total > 0 ? Math.floor((q.wins / total) * 100) : 0;
+
+                            return (
+                                <div key={q.queue_type} className="bg-[#0c1620] p-4 rounded border border-[#202d3a]">
+                                    <p className="font-sans text-sm text-[#8d9aa7]">{QUEUE_NAMES[q.queue_type]}</p>
+                                    <div className="flex flex-row gap-3">
+                                        <p className="font-display text-xl text-[#d9b36a] ">{q.tier} {q.division}</p>
+                                        <p className="font-display text-xl"> · </p>
+                                        <p className="font-display text-xl">{q.lp} LP</p>
+                                    </div>
+                                    <div className="flex flex-row gap-3">
+                                        <p className="font-sans text-xs text-[#8d9aa7]">{q.wins}W</p>
+                                        <p className="font-sans text-xs text-[#8d9aa7]">{q.losses}L</p>
+                                        <p className={`font-sans text-xs ${getWinrateColor(winrate)}`}>{winrate}%</p>
+                                    </div>
                                 </div>
-                                <div className="flex flex-row gap-3">
-                                    <p>{q.wins}W</p>
-                                    <p>{q.losses}L</p>
-                                    <p>{Math.round(q.wins / (q.wins + q.losses) * 100)}%</p>
-                                </div>
-                            </div>
-                        ))}
+                            );
+                        })}
                     </div>
                 </div>
                 <div className="flex flex-row gap-2 mb-4">
