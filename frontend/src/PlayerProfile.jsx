@@ -14,10 +14,19 @@ const getWinrateColor = (wr) => {
   return "text-[#f87171]";                  // red
 };
 
+const QUEUE_FILTERS = [
+  { value: "all",      label: "All queues" },
+  { value: "solo",     label: "Ranked Solo" },
+  { value: "flex",     label: "Ranked Flex" },
+  { value: "ranked",   label: "All ranked" },
+  { value: "normals",  label: "Normals" },
+  { value: "aram",     label: "ARAM" },
+];
+
 function PlayerProfile(){
     const BASEURL = "http://127.0.0.1:5000"
     const { region, gameName, tagline } = useParams()
-    const [searchParams] = useSearchParams()
+    const [searchParams, setSearchParams] = useSearchParams()
     const navigate = useNavigate()
     const games = searchParams.get("games") || 50
 
@@ -25,6 +34,9 @@ function PlayerProfile(){
     const [loading, setLoading] = useState(true)
     const [selectedRegion,setSelectedRegion] = useState('NA')
     const [ddVersion, setDdVersion] = useState('')
+    const [queueFilter, setQueueFilter] = useState("all");
+    const TABS = ["OVERVIEW", "MATCHES", "CHAMPIONS", "LIVE GAME"];
+    const [activeTab, setActiveTab] = useState("OVERVIEW");
 
     useEffect(()=>{
         async function loadPlayer(){
@@ -116,7 +128,7 @@ function PlayerProfile(){
                         </button>
                     </div>
                 </div> 
-                <div className="h-30  gap-3 py-4 flex flex-col md:flex-row md:items-center md:justify-between">
+                <div className="gap-3 py-4 flex flex-col md:h-30 md:flex-row md:items-center md:justify-between">
                     <div className="flex flex-row gap-3">
                         {ddVersion && (
                             <img
@@ -156,16 +168,46 @@ function PlayerProfile(){
                         })}
                     </div>
                 </div>
-                <div className="flex flex-row gap-2 mb-4">
-                    {[20, 50, 100].map(n => (
-                        <button
-                            key={n}
-                            onClick={() => setSearchParams({ games: n })}
-                            className={`rounded border border-[#202d3a] px-4 py-2 text-sm ${Number(games) === n ? 'bg-[#162230] text-[#ede7db] font-bold' : 'text-[#8d9aa7]'}`}
-                        >
-                            {n} games
-                        </button>
-                    ))}
+                    <div className="flex flex-col gap-3 mt-3 mb-4 md:flex-row md:items-center md:justify-between">
+                        <div className="flex overflow-x-auto">
+                            {TABS.map((tab) => (
+                                <button
+                                    key={tab}
+                                    onClick={() => setActiveTab(tab)}
+                                    className={`font-display border-b-2 p-2 text-sm ${
+                                        activeTab === tab
+                                            ? "border-[#ede7db] text-white"
+                                            : "border-transparent text-[#8d9aa7]"
+                                    }`}
+                                >
+                                    {tab}
+                                </button>
+                            ))}
+                        </div>
+                        <div className="flex flex-row gap-2">
+                            <div>
+                                <select value={queueFilter} className="rounded border border-[#202d3a] bg-[#162230] h-10 px-2 text-sm font-bold text-[#ede7db] outline-none" onChange={e => setQueueFilter(e.target.value)}>  
+                                    {QUEUE_FILTERS.map((opt) => (
+                                    <option key={opt.value} value={opt.value}>
+                                    {opt.label}
+                                    </option>
+                                ))}
+                                </select>
+                            </div>
+                            <div className="flex flex-row">
+                                {[20, 50, 100].map(n => (
+                                    <button
+                                        key={n}
+                                        onClick={() => setSearchParams(prev => { prev.set("games", n); return prev })}
+                                        className={`h-10 border border-[#202d3a] px-4 text-sm ${
+                                            Number(games) === n ? 'bg-[#162230] text-[#ede7db] font-bold' : 'text-[#8d9aa7]'
+                                        }`}
+                                    >
+                                        {n} games
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
                 </div>
             </div>
         </div>
