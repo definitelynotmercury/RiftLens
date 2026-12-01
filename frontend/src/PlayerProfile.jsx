@@ -122,7 +122,7 @@ function PlayerProfile(){
                             <option value="TW">TW</option>
                             <option value="VN">VN</option>
                         </select>
-                        <input type="text" placeholder="Game name #TAG" className="h-8 flex-1 bg-transparent px-2 text-sm text-[#ede7db]outline-none placeholder:text-[#8d9aa7]" />
+                        <input type="text" placeholder="Game name #TAG" className="h-8 flex-1 bg-transparent px-2 text-sm text-[#ede7db] outline-none placeholder:text-[#8d9aa7]" />
                         <button className="rounded place-items-center bg-[#d9b36a] h-8 w-12 font-medium text-black">
                             <Search size={16} />
                         </button>
