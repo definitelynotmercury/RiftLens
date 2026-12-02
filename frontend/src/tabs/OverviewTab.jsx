@@ -1,0 +1,102 @@
+
+function OverviewTab(){
+
+    return(<>
+        <div className="min-h-screen w-full gap-4">
+            <hr className="my-6 border-t border-[#202d3a]" />
+
+            <div className="bg-[#202d3a] border border-[#202d3a] rounded overflow-hidden grid grid-cols-2 md:grid-cols-6 gap-px mb-4">
+                <div className="p-4 bg-[#0c1620]">
+                    <p className="font-display text-[#8d9aa7]">RECORD</p>
+                    <p className="font-display text-2xl">33W 17L</p>
+                    <p className="font-sans text-[#8d9aa7] text-xs">50 games</p>
+                </div>
+                <div className="p-4 bg-[#0c1620]">
+                    <p className="font-display text-[#8d9aa7]">WINRATE</p>
+                    <p className="font-display text-2xl">66%</p>
+                </div>
+                <div className="p-4 bg-[#0c1620]">
+                    <p className="font-display text-[#8d9aa7]">KDA</p>
+                    <p className="font-display text-2xl">3.46</p>
+                    <p className="font-sans text-[#8d9aa7] text-xs">8.7 / 4.8 / 8.0</p>
+                </div>
+                <div className="p-4 bg-[#0c1620]">
+                    <p className="font-display text-[#8d9aa7]">CS / MIN</p>
+                    <p className="font-display text-2xl">8.7</p>
+                </div>
+                <div className="p-4 bg-[#0c1620]">
+                    <p className="font-display text-[#8d9aa7]">Kill participation</p>
+                    <p className="font-display text-2xl">59%</p>
+                </div>
+                <div className="p-4 bg-[#0c1620]">
+                    <p className="font-display text-[#8d9aa7]">Vision / MIN</p>
+                    <p className="font-display text-2xl">1.10</p>
+                </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-[3fr_2fr] gap-4 mb-4">
+                <div className="grid grid-col-1 bg-[#202d3a] border border-[#202d3a] rounded overflow-hidden gap-px">
+                    <div className="flex flex-col gap-2 bg-[#0c1620] p-4">
+                        <p className="font-display text-[white]">CHAMPION POOL</p>
+                        <p className="font-sans text-xs text-[#8d9aa7]">Select a champion for matchups, builds, duration and trend.</p>
+                    </div>
+                        <div className="grid grid-cols-3">
+                            <div className="flex flex-row gap-2 bg-[#0c1620] p-4 justify-between">
+                                <p className="font-display text-[#8d9aa7]">Champion</p>
+                                <p className="font-display text-[#8d9aa7]">Games</p>
+                            </div>
+                            <div className="flex flex-row gap-2 bg-[#0c1620] p-4 justify-between">
+                                <p className="font-display text-[#8d9aa7]">WR</p>
+                                <p className="font-display text-[#8d9aa7]">KDA</p>
+                            </div>
+                            <div className="flex flex-row gap-2 bg-[#0c1620] p-4 justify-end">
+                                <p className="font-display text-[#8d9aa7]">CS/m</p>
+                            </div>
+                        </div>
+                </div>
+                <div className="flex flex-col bg-[#202d3a] border border-[#202d3a] rounded overflow-hidden gap-px">
+                    <div className="flex flex-col gap-2 bg-[#0c1620] p-4 flex-1">
+                        <p className="font-display text-[white]">PROBLEM MATCHUPS</p>
+                        <p className="font-sans text-xs text-[#8d9aa7]">Lane opponents you struggle against regardless of what you play (2+ games).</p>
+                    </div>
+                    
+                </div>
+            </div>
+            <div className="bg-[#202d3a] border border-[#202d3a] rounded gap-px grid grid-cols-1">
+                <div className="flex flex-col gap-2 bg-[#0c1620] p-4">
+                    <p className="font-display text-[white]">PATCH IMPACT</p>
+                    <p className="font-sans text-xs text-[#8d9aa7]">How your results shifted across game patches.</p>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2">
+                    <div className="bg-[#0c1620]">
+
+                    </div>
+
+                    <div className="bg-[#0c1620]">
+                        <div className="grid grid-cols-[2fr_1fr_1fr_1fr]">
+                            <div className="flex flex-row gap-2 bg-[#0c1620] p-4 justify-between">
+                                <p className="font-display text-[#8d9aa7]">Patch</p>
+                                <p className="font-display text-[#8d9aa7]">Games</p>
+                            </div>
+                            <div className="flex flex-row gap-2 bg-[#0c1620] p-4 justify-end">
+                                <p className="font-display text-[#8d9aa7]">WR</p>
+                            </div>
+                            <div className="flex flex-row gap-2 bg-[#0c1620] p-4 justify-end">
+                                <p className="font-display text-[#8d9aa7]">KDA</p>
+                            </div>
+                            <div className="flex flex-row gap-2 bg-[#0c1620] p-4 justify-end">
+                                <p className="font-display text-[#8d9aa7]">Most played</p>
+                            </div>
+                        </div>
+
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    
+    
+    </>)
+}
+
+export default OverviewTab

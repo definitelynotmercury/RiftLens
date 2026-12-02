@@ -1,6 +1,10 @@
 import { useState, useEffect } from "react"
 import { Search } from 'lucide-react'
 import { useParams, useSearchParams, useNavigate } from "react-router-dom"
+import OverviewTab from './tabs/OverviewTab'
+import ChampionsTab from "./tabs/ChampionsTab"
+import BehaviorTab from "./tabs/BehaviorTab"
+import MatchHistoryTab from "./tabs/MatchHistoryTab"
 
 const QUEUE_NAMES = {
     RANKED_SOLO_5x5: "Ranked Solo/Duo",
@@ -23,6 +27,13 @@ const QUEUE_FILTERS = [
   { value: "aram",     label: "ARAM" },
 ];
 
+const TAB_COMPONENTS = {
+  OVERVIEW: OverviewTab,
+  CHAMPIONS: ChampionsTab,
+  BEHAVIOR: BehaviorTab,
+  MATCH_HISTORY: MatchHistoryTab,
+}
+
 function PlayerProfile(){
     const BASEURL = "http://127.0.0.1:5000"
     const { region, gameName, tagline } = useParams()
@@ -35,7 +46,7 @@ function PlayerProfile(){
     const [selectedRegion,setSelectedRegion] = useState('NA')
     const [ddVersion, setDdVersion] = useState('')
     const [queueFilter, setQueueFilter] = useState("all");
-    const TABS = ["OVERVIEW", "MATCHES", "CHAMPIONS", "LIVE GAME"];
+    const TABS = ["OVERVIEW", "CHAMPIONS", "BEHAVIOR", "MATCH HISTORY"];
     const [activeTab, setActiveTab] = useState("OVERVIEW");
 
     useEffect(()=>{
@@ -209,6 +220,10 @@ function PlayerProfile(){
                             </div>
                         </div>
                 </div>
+                {activeTab === "OVERVIEW" && <OverviewTab />}
+                {activeTab === "CHAMPIONS" && <ChampionsTab />}
+                {activeTab === "BEHAVIOR" && <BehaviorTab />}
+                {activeTab === "MATCH HISTORY" && <MatchHistoryTab />}
             </div>
         </div>
         </>
