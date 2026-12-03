@@ -1,5 +1,20 @@
 
-function OverviewTab(){
+import { useState, useEffect } from "react"
+
+function OverviewTab({player,queueFilter,gameCount}){
+    const BASEURL = "http://127.0.0.1:5000"
+
+    const [gameStats,setGameStats] = useState(null)
+
+    useEffect(()=>{
+        async function loadStats(){
+            console.log("ITS WORKING")
+            const res = await fetch(`${BASEURL}/api/overview/${player.puuid}?queueFilter=${queueFilter}&gameCount=${gameCount}`)
+            const data = await res.json()
+            setGameStats(data)
+        }
+        loadStats()
+    },[player.puuid, queueFilter, gameCount])
 
     return(<>
         <div className="min-h-screen w-full gap-4">

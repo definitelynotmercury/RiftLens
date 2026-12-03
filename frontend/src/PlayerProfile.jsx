@@ -19,12 +19,11 @@ const getWinrateColor = (wr) => {
 };
 
 const QUEUE_FILTERS = [
-  { value: "all",      label: "All queues" },
-  { value: "solo",     label: "Ranked Solo" },
-  { value: "flex",     label: "Ranked Flex" },
-  { value: "ranked",   label: "All ranked" },
-  { value: "normals",  label: "Normals" },
-  { value: "aram",     label: "ARAM" },
+  { value: "all", label: "All queues" },
+  { value: "420", label: "Ranked Solo/Duo" },
+  { value: "440", label: "Ranked Flex" },
+  { value: "400", label: "Normal Draft" },
+  { value: "450", label: "ARAM" },
 ];
 
 const TAB_COMPONENTS = {
@@ -220,10 +219,10 @@ function PlayerProfile(){
                             </div>
                         </div>
                 </div>
-                {activeTab === "OVERVIEW" && <OverviewTab />}
-                {activeTab === "CHAMPIONS" && <ChampionsTab />}
-                {activeTab === "BEHAVIOR" && <BehaviorTab />}
-                {activeTab === "MATCH HISTORY" && <MatchHistoryTab />}
+                {activeTab === "OVERVIEW" && <OverviewTab player={player} queueFilter={queueFilter} gameCount={games} />}
+                {activeTab === "CHAMPIONS" && <ChampionsTab player={player}/>}
+                {activeTab === "BEHAVIOR" && <BehaviorTab player={player}/>}
+                {activeTab === "MATCH HISTORY" && <MatchHistoryTab player={player}/>}
             </div>
         </div>
         </>

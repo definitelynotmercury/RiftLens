@@ -1,5 +1,5 @@
 // MatchHistoryTab.jsx
-function MatchHistoryTab() {
+function MatchHistoryTab({player}) {
     return <div>Match history works</div>
 }
 export default MatchHistoryTab
