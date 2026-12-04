@@ -71,6 +71,7 @@ function LandingPage(){
                         placeholder="Game name #TAG"
                         className="flex-1 bg-transparent px-3 text-white placeholder:text-gray-400 outline-none"
                         onChange={(e) => setInput(e.target.value)}
+                        onKeyDown={e => e.key === "Enter" && handleSearch()}
                     />
                     <button className="flex items-center gap-2 rounded bg-[#d9b36a] px-5 py-3 font-medium text-black" onClick={handleSearch}>
                     <Search size={16} />

@@ -9,6 +9,7 @@ import MatchHistoryTab from "./tabs/MatchHistoryTab"
 const QUEUE_NAMES = {
     RANKED_SOLO_5x5: "Ranked Solo/Duo",
     RANKED_FLEX_SR: "Ranked Flex",
+    RANKED_PREMADE_5x5: "Ranked 5s",
 }
 
 const getWinrateColor = (wr) => {
@@ -33,6 +34,8 @@ const TAB_COMPONENTS = {
   MATCH_HISTORY: MatchHistoryTab,
 }
 
+const RANKED_ORDER = ["RANKED_SOLO_5x5", "RANKED_FLEX_SR", "RANKED_PREMADE_5x5"]
+
 function PlayerProfile(){
     const BASEURL = "http://127.0.0.1:5000"
     const { region, gameName, tagline } = useParams()
@@ -42,11 +45,28 @@ function PlayerProfile(){
 
     const [player, setPlayer] = useState(null)
     const [loading, setLoading] = useState(true)
+    const [searchInput, setSearchInput] = useState("")
+    const [errorMessage, setErrorMessage] = useState("")
     const [selectedRegion,setSelectedRegion] = useState('NA')
     const [ddVersion, setDdVersion] = useState('')
     const [queueFilter, setQueueFilter] = useState("all");
     const TABS = ["OVERVIEW", "CHAMPIONS", "BEHAVIOR", "MATCH HISTORY"];
     const [activeTab, setActiveTab] = useState("OVERVIEW");
+
+    const handleSearch = () => {
+        setErrorMessage("")
+
+        const parts = searchInput.split('#')
+        const name = parts[0].trim()
+        const tag = parts[1]?.trim()
+
+        if (parts.length !== 2 || !name || !tag) {
+            setErrorMessage('Use your full Riot ID, e.g. Faker#KR1')
+            return
+        }
+
+        navigate(`/player/${selectedRegion}/${encodeURIComponent(name)}/${encodeURIComponent(tag)}`)
+    }
 
     useEffect(()=>{
         async function loadPlayer(){
@@ -132,8 +152,15 @@ function PlayerProfile(){
                             <option value="TW">TW</option>
                             <option value="VN">VN</option>
                         </select>
-                        <input type="text" placeholder="Game name #TAG" className="h-8 flex-1 bg-transparent px-2 text-sm text-[#ede7db] outline-none placeholder:text-[#8d9aa7]" />
-                        <button className="rounded place-items-center bg-[#d9b36a] h-8 w-12 font-medium text-black">
+                        <input type="text" 
+                        value={searchInput}
+                        placeholder="Game name #TAG" 
+                        onChange={e => { setSearchInput(e.target.value); setErrorMessage("") }}
+                        onKeyDown={e => e.key === "Enter" && handleSearch()}
+                        className="h-8 flex-1 bg-transparent px-2 text-sm text-[#ede7db] outline-none placeholder:text-[#8d9aa7]" />
+                        <button 
+                        onClick={handleSearch} 
+                        className="rounded place-items-center bg-[#d9b36a] h-8 w-12 font-medium text-black">
                             <Search size={16} />
                         </button>
                     </div>
@@ -156,7 +183,10 @@ function PlayerProfile(){
                         </div>
                     </div>
                     <div className="flex flex-row gap-3">
-                        {player.ranked.map(q => {
+                        {player.ranked
+                            .filter(q => RANKED_ORDER.includes(q.queue_type))
+                            .sort((a, b) => RANKED_ORDER.indexOf(a.queue_type) - RANKED_ORDER.indexOf(b.queue_type))
+                            .map(q => {
                             const total = q.wins + q.losses;
                             const winrate = total > 0 ? Math.floor((q.wins / total) * 100) : 0;
 
