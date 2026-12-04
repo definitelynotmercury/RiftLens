@@ -32,7 +32,7 @@ def get_conn():
         cursor_factory=RealDictCursor,
     )
 
-@overview_bp.route('/api/overview/<puuid>', methods=['GET'])
+@overview_bp.route('/api/overview/gamestatbar/<puuid>', methods=['GET'])
 def compute_overview_stats(puuid):
     queue_filter = request.args.get('queueFilter','all')
     game_count = request.args.get('gameCount',50, type=int)
@@ -71,6 +71,8 @@ def compute_overview_stats(puuid):
     cs_per_minute = []
     kp_list = []
     vision_per_minute = []
+
+
     for match in match_ids:
 
         cursor.execute("""
@@ -91,32 +93,45 @@ def compute_overview_stats(puuid):
         else:
             losses += 1
 
-        winrate = round((wins / (wins + losses)) * 100, 1) if wins else 0
 
         kills.append(int(me["kills"]))
         deaths.append(int(me["deaths"]))
         assists.append(int(me["assists"]))
 
-        avg_kills = round(mean(kills), 2) if kills else 0
-        avg_deaths = round(mean(deaths), 2) if deaths else 0
-        avg_assists = round(mean(assists), 2) if assists else 0
-
-        kda = (avg_kills + avg_assists) /avg_deaths
-
         cs_per_minute.append(round((me["totalMinionsKilled"] + me["neutralMinionsKilled"]) / (match_data["info"]["gameDuration"]/60),1))
-
-        avg_cs_per_minute = round(mean(cs_per_minute),1)
 
         team_kills = sum(p["kills"] for p in match_data["info"]["participants"] if p["teamId"] == me["teamId"])
         kp_list.append(round(((me["kills"] + me["assists"]) / team_kills) * 100, 1) if team_kills > 0 else 0)
-        avg_kp = round(mean(kp_list),) if kp_list else 0
 
 
         vision_per_minute.append(me["visionScore"] / (match_data["info"]["gameDuration"] / 60))
 
-        avg_vision_score = round(mean(vision_per_minute), 2) if vision_per_minute else 0
+    winrate = round((wins / (wins + losses)) * 100, 1) if wins else 0
 
+    avg_kills = round(mean(kills), 2) if kills else 0
+    avg_deaths = round(mean(deaths), 2) if deaths else 0
+    avg_assists = round(mean(assists), 2) if assists else 0
+    kda = round((avg_kills + avg_assists) /avg_deaths,2)
 
+    avg_cs_per_minute = round(mean(cs_per_minute),1)
 
-    return jsonify(avg_vision_score)
+    avg_kp = round(mean(kp_list),) if kp_list else 0
+
+    avg_vision_score = round(mean(vision_per_minute), 2) if vision_per_minute else 0
+
+    #return jsonify(match_data)
+
+    return jsonify({
+        "wins": wins,
+        "losses": losses,
+        "winrate": winrate,
+        "averageKills": avg_kills,
+        "averageDeaths": avg_deaths,
+        "averageAssits": avg_assists,
+        "kda": kda,
+        "csPerMinute": avg_cs_per_minute,
+        "killParticipation": avg_kp,
+        "visionPerMinute": avg_vision_score
+    })
+
 

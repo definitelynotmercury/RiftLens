@@ -4,14 +4,14 @@ import { useState, useEffect } from "react"
 function OverviewTab({player,queueFilter,gameCount}){
     const BASEURL = "http://127.0.0.1:5000"
 
-    const [gameStats,setGameStats] = useState(null)
+    const [gameStatBar,setGameStatBar] = useState(null)
 
     useEffect(()=>{
         async function loadStats(){
             console.log("ITS WORKING")
-            const res = await fetch(`${BASEURL}/api/overview/${player.puuid}?queueFilter=${queueFilter}&gameCount=${gameCount}`)
+            const res = await fetch(`${BASEURL}/api/overview/gamestatbar/${player.puuid}?queueFilter=${queueFilter}&gameCount=${gameCount}`)
             const data = await res.json()
-            setGameStats(data)
+            setGameStatBar(data)
         }
         loadStats()
     },[player.puuid, queueFilter, gameCount])
@@ -23,29 +23,29 @@ function OverviewTab({player,queueFilter,gameCount}){
             <div className="bg-[#202d3a] border border-[#202d3a] rounded overflow-hidden grid grid-cols-2 md:grid-cols-6 gap-px mb-4">
                 <div className="p-4 bg-[#0c1620]">
                     <p className="font-display text-[#8d9aa7]">RECORD</p>
-                    <p className="font-display text-2xl">33W 17L</p>
+                    <p className="font-display text-2xl">{gameStatBar?.["wins"]}W {gameStatBar?.["losses"]}L</p>
                     <p className="font-sans text-[#8d9aa7] text-xs">50 games</p>
                 </div>
                 <div className="p-4 bg-[#0c1620]">
                     <p className="font-display text-[#8d9aa7]">WINRATE</p>
-                    <p className="font-display text-2xl">66%</p>
+                    <p className="font-display text-2xl">{gameStatBar?.["winrate"]}%</p>
                 </div>
                 <div className="p-4 bg-[#0c1620]">
                     <p className="font-display text-[#8d9aa7]">KDA</p>
-                    <p className="font-display text-2xl">3.46</p>
-                    <p className="font-sans text-[#8d9aa7] text-xs">8.7 / 4.8 / 8.0</p>
+                    <p className="font-display text-2xl">{gameStatBar?.["kda"]}</p>
+                    <p className="font-sans text-[#8d9aa7] text-xs">{gameStatBar?.["averageKills"]} / {gameStatBar?.["averageDeaths"]} / {gameStatBar?.["averageAssits"]}</p>
                 </div>
                 <div className="p-4 bg-[#0c1620]">
                     <p className="font-display text-[#8d9aa7]">CS / MIN</p>
-                    <p className="font-display text-2xl">8.7</p>
+                    <p className="font-display text-2xl">{gameStatBar?.["csPerMinute"]}</p>
                 </div>
                 <div className="p-4 bg-[#0c1620]">
                     <p className="font-display text-[#8d9aa7]">Kill participation</p>
-                    <p className="font-display text-2xl">59%</p>
+                    <p className="font-display text-2xl">{gameStatBar?.["killParticipation"]}%</p>
                 </div>
                 <div className="p-4 bg-[#0c1620]">
                     <p className="font-display text-[#8d9aa7]">Vision / MIN</p>
-                    <p className="font-display text-2xl">1.10</p>
+                    <p className="font-display text-2xl">{gameStatBar?.["visionPerMinute"]}</p>
                 </div>
             </div>
 
