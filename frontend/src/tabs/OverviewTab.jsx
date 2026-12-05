@@ -1,20 +1,63 @@
 
 import { useState, useEffect } from "react"
+import { Fragment } from "react";
+
+
+const getWinrateColor = (wr) => {
+  if (wr >= 60) return "text-[#37aae3]";   //blue
+  if (wr >= 50) return "text-[#9CA3AF]";   // neutral
+  if (wr >= 45) return "text-[#fbbf24]";   // amber
+  return "text-[#8d9aa7]";                 // below that (default gray)
+};
+
+const getKdaColor = (kda) => {
+  const value = Number(kda);
+  if (value >= 4) return "text-[#37aae3]";   // great (blue)
+  if (value >= 1.5) return "text-[#9CA3AF]"; // decent (grey)
+  if (value >= 0) return "text-[#a94048]"; // decent (red)
+  return "text-[#8d9aa7]";                   // below that (default gray)
+};
 
 function OverviewTab({player,queueFilter,gameCount}){
     const BASEURL = "http://127.0.0.1:5000"
 
+    const [ddVersion, setDdVersion] = useState('')
+
     const [gameStatBar,setGameStatBar] = useState(null)
+    const [championPoolStats,setChampionPoolStats] = useState([])
+    const cell = "bg-[#0c1620] p-4 flex items-center";
+
 
     useEffect(()=>{
         async function loadStats(){
-            console.log("ITS WORKING")
             const res = await fetch(`${BASEURL}/api/overview/gamestatbar/${player.puuid}?queueFilter=${queueFilter}&gameCount=${gameCount}`)
             const data = await res.json()
             setGameStatBar(data)
         }
         loadStats()
     },[player.puuid, queueFilter, gameCount])
+
+    useEffect(()=>{
+        async function loadChampionPoolStats(){
+            const res = await fetch(`${BASEURL}/api/overview/championpoolstats/${player.puuid}?queueFilter=${queueFilter}&gameCount=${gameCount}`)
+            const data = await res.json()
+            setChampionPoolStats(data)
+            console.log(data)
+        }
+        loadChampionPoolStats()
+    },[player.puuid, queueFilter, gameCount])
+
+
+    useEffect(() => {
+        async function loadVersion(){
+            const res = await fetch("https://ddragon.leagueoflegends.com/api/versions.json")
+            const versions = await res.json()
+            console.log(versions[0])
+            setDdVersion(versions[0])
+        }
+        loadVersion()
+    }, [])
+
 
     return(<>
         <div className="min-h-screen w-full gap-4">
@@ -28,7 +71,7 @@ function OverviewTab({player,queueFilter,gameCount}){
                 </div>
                 <div className="p-4 bg-[#0c1620]">
                     <p className="font-display text-[#8d9aa7]">WINRATE</p>
-                    <p className="font-display text-2xl">{gameStatBar?.["winrate"]}%</p>
+                    <p className={`font-display text-2xl ${getWinrateColor(gameStatBar?.["winrate"])}`}>{gameStatBar?.["winrate"]}%</p>
                 </div>
                 <div className="p-4 bg-[#0c1620]">
                     <p className="font-display text-[#8d9aa7]">KDA</p>
@@ -55,18 +98,52 @@ function OverviewTab({player,queueFilter,gameCount}){
                         <p className="font-display text-[white]">CHAMPION POOL</p>
                         <p className="font-sans text-xs text-[#8d9aa7]">Select a champion for matchups, builds, duration and trend.</p>
                     </div>
-                        <div className="grid grid-cols-3">
-                            <div className="flex flex-row gap-2 bg-[#0c1620] p-4 justify-between">
-                                <p className="font-display text-[#8d9aa7]">Champion</p>
-                                <p className="font-display text-[#8d9aa7]">Games</p>
-                            </div>
-                            <div className="flex flex-row gap-2 bg-[#0c1620] p-4 justify-between">
-                                <p className="font-display text-[#8d9aa7]">WR</p>
-                                <p className="font-display text-[#8d9aa7]">KDA</p>
-                            </div>
-                            <div className="flex flex-row gap-2 bg-[#0c1620] p-4 justify-end">
-                                <p className="font-display text-[#8d9aa7]">CS/m</p>
-                            </div>
+                        <div className="grid grid-cols-[2fr_1fr_2fr_1fr_1fr] gap-y-px bg-[#202d3a]">
+                            {/* Header */}
+                            <div className={`${cell} justify-start`}><p className="font-display text-[#8d9aa7]">Champion</p></div>
+                            <div className={`${cell} justify-end`}><p className="font-display text-[#8d9aa7]">Games</p></div>
+                            <div className={`${cell} justify-start`}><p className="font-display text-[#8d9aa7]">WR</p></div>
+                            <div className={`${cell} justify-end`}><p className="font-display text-[#8d9aa7]">KDA</p></div>
+                            <div className={`${cell} justify-end`}><p className="font-display text-[#8d9aa7]">CS/m</p></div>
+
+                            {/* Rows */}
+                            {championPoolStats.map((i) => (
+                                <Fragment key={i.championName}>
+                                <div className={`${cell} justify-start gap-2`}>
+                                    {ddVersion && (
+                                        <img
+                                            src={`https://ddragon.leagueoflegends.com/cdn/${ddVersion}/img/champion/${i.championName}.png`}
+                                            alt={i.championName}
+                                            className="h-7.5 w-7.5 rounded border border-[#202d3a]"
+                                        />
+                                    )}
+                                    <p className="font-display text-white">{i.championName}</p>
+                                </div>
+                                <div className={`${cell} justify-end`}>
+                                    <p className="font-display text-white">{i.games}</p>
+                                </div>
+                                <div className={`${cell} justify-start gap-2`}>
+                                    <p className={`font-display ${getWinrateColor(i.winrate)}`}>{i.winrate}%</p>
+                                    <div className="flex h-1.5 w-24 rounded-full overflow-hidden bg-[#a94048]">
+                                        <div
+                                        className="h-full bg-[#37aae3]"
+                                        style={{ width: `${i.winrate}%` }}
+                                        />
+                                    </div>
+                                </div>
+                                <div className={`${cell} justify-end`}>
+                                    <div className="flex flex-col items-end">
+                                    <p className={`font-display ${getKdaColor(i.kda)}`}>{i.kda}</p>
+                                    <p className="font-display text-xs text-[#8d9aa7]">
+                                        {i.averageKills}/{i.averageDeath}/{i.averageAssists}
+                                    </p>
+                                    </div>
+                                </div>
+                                <div className={`${cell} justify-end`}>
+                                    <p className="font-display text-white">{i.averageCSperMinute}</p>
+                                </div>
+                                </Fragment>
+                            ))}
                         </div>
                 </div>
                 <div className="flex flex-col bg-[#202d3a] border border-[#202d3a] rounded overflow-hidden gap-px">
@@ -84,7 +161,6 @@ function OverviewTab({player,queueFilter,gameCount}){
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2">
                     <div className="bg-[#0c1620]">
-
                     </div>
 
                     <div className="bg-[#0c1620]">

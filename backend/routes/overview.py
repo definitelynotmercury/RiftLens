@@ -7,6 +7,7 @@ import time
 from psycopg2.extras import RealDictCursor
 from psycopg2.extras import Json
 from statistics import mean
+import math
 
 QUEUES = {
     400: "Normal Draft",
@@ -135,3 +136,96 @@ def compute_overview_stats(puuid):
     })
 
 
+@overview_bp.route('/api/overview/championpoolstats/<puuid>', methods=['GET'])
+def compute_champion_pool_stats(puuid):
+    queue_filter = request.args.get('queueFilter','all')
+    game_count = request.args.get('gameCount',50, type=int)
+    
+    filters = []
+    params = [puuid]
+    
+    if queue_filter != 'all':
+        filters.append('queue_id = %s')
+        params.append(int(queue_filter))
+    
+    clause = "".join(f" AND {condition}" for condition in filters)
+    
+    params.append(game_count)
+    
+    conn = get_conn()
+    cursor = conn.cursor()
+    
+    cursor.execute(f"""
+        SELECT match_id
+        FROM summoner_matches
+        WHERE puuid = %s {clause}
+        ORDER BY game_creation DESC
+        LIMIT %s;
+    """, params)
+    
+    match_ids = cursor.fetchall()
+
+    champion_stats = {}
+
+    for match in match_ids:
+    
+            cursor.execute("""
+                SELECT *
+                FROM cached_matches
+                WHERE match_id = %s
+            """,[match["match_id"]])
+    
+            data = cursor.fetchone()
+    
+            match_data = data["raw"]
+    
+            me = next(p for p in match_data["info"]["participants"] if p["puuid"] == puuid)
+
+            champ_id = me["championId"]
+
+
+
+            if champ_id not in champion_stats:
+                champion_stats[champ_id] = {
+                    "championId": champ_id,
+                    "championName": me["championName"],
+                    "games": 0,
+                    "wins":0,
+                    "losses":0,
+                    "totalKills": 0,
+                    "totalDeaths": 0,
+                    "totalAssists": 0,
+                    "totalCSperMinute":0
+                }
+
+            champion_stats[champ_id]["games"] += 1
+
+            if(me["win"]):
+                champion_stats[champ_id]["wins"] += 1
+            else:
+                champion_stats[champ_id]["losses"] += 1
+
+            champion_stats[champ_id]["totalKills"] += me["kills"]
+            champion_stats[champ_id]["totalDeaths"] += me["deaths"]
+            champion_stats[champ_id]["totalAssists"] += me["assists"]
+            champion_stats[champ_id]["totalCSperMinute"] += round((me["totalMinionsKilled"] + me["neutralMinionsKilled"]) / (match_data["info"]["gameDuration"]/60),1)
+
+    for champ in champion_stats.values():
+
+        champ["winrate"] = round((champ["wins"]/champ["games"])*100)
+
+        champ["averageKills"] = round(champ["totalKills"] / champ["games"], 1)
+        del champ["totalKills"]   # optional: drop the helper field
+
+        champ["averageDeath"] = round(champ["totalDeaths"] / champ["games"], 1)
+        del champ["totalDeaths"]   # optional: drop the helper field
+
+        champ["averageAssists"] = round(champ["totalAssists"] / champ["games"], 1)
+        del champ["totalAssists"]   # optional: drop the helper field
+
+        champ["kda"] = round((champ["averageKills"]+champ["averageAssists"])/champ["averageDeath"],2)
+
+        champ["averageCSperMinute"] = round(champ["totalCSperMinute"]/champ["games"],1)
+        del champ["totalCSperMinute"]
+    result = sorted(champion_stats.values(), key=lambda c: c["games"], reverse=True)
+    return jsonify(result)
