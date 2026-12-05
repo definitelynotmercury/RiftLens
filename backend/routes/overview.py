@@ -183,8 +183,6 @@ def compute_champion_pool_stats(puuid):
 
             champ_id = me["championId"]
 
-
-
             if champ_id not in champion_stats:
                 champion_stats[champ_id] = {
                     "championId": champ_id,
@@ -228,4 +226,103 @@ def compute_champion_pool_stats(puuid):
         champ["averageCSperMinute"] = round(champ["totalCSperMinute"]/champ["games"],1)
         del champ["totalCSperMinute"]
     result = sorted(champion_stats.values(), key=lambda c: c["games"], reverse=True)
+    return jsonify(result)
+
+
+@overview_bp.route('/api/overview/matchupstats/<puuid>', methods=['GET'])
+def compute_matchups_stats(puuid):
+    queue_filter = request.args.get('queueFilter','all')
+    game_count = request.args.get('gameCount',50, type=int)
+    
+    filters = []
+    params = [puuid]
+    
+    if queue_filter != 'all':
+        filters.append('queue_id = %s')
+        params.append(int(queue_filter))
+    
+    clause = "".join(f" AND {condition}" for condition in filters)
+    
+    params.append(game_count)
+    
+    conn = get_conn()
+    cursor = conn.cursor()
+    
+    cursor.execute(f"""
+        SELECT match_id
+        FROM summoner_matches
+        WHERE puuid = %s {clause}
+        ORDER BY game_creation DESC
+        LIMIT %s;
+    """, params)
+    
+    match_ids = cursor.fetchall()
+
+    matchup_stats = {}
+
+
+    for match in match_ids:
+    
+            cursor.execute("""
+                SELECT *
+                FROM cached_matches
+                WHERE match_id = %s
+            """,[match["match_id"]])
+    
+            data = cursor.fetchone()
+    
+            match_data = data["raw"]
+    
+            me = next(p for p in match_data["info"]["participants"] if p["puuid"] == puuid)
+
+            my_teamId = me["teamId"]
+            my_position = me["teamPosition"]
+
+            for p in match_data["info"]["participants"]:
+                if p["teamPosition"] == my_position and p["teamId"] != my_teamId:
+                    champ_id = p["championId"]
+                    my_champ_id = me["championId"]
+
+                    if champ_id not in matchup_stats:
+                        matchup_stats[champ_id] = {
+                            "championId": champ_id,
+                            "championName": p["championName"],
+                            "games":0,
+                            "yourWins": 0,
+                            "yourLosses": 0,
+                            "myKills":0,
+                            "myDeaths":0,
+                            "myAssists":0,
+                        }
+
+                    matchup_stats[champ_id]["games"] += 1
+
+                    if p["win"]:
+                        matchup_stats[champ_id]["yourLosses"] += 1
+                    else:
+                        matchup_stats[champ_id]["yourWins"] += 1
+
+                    matchup_stats[champ_id]["myKills"] += me["kills"]
+                    matchup_stats[champ_id]["myDeaths"] += me["deaths"]
+                    matchup_stats[champ_id]["myAssists"] += me["assists"]
+                    
+
+    for champ_id in list(matchup_stats.keys()):
+        if matchup_stats[champ_id]["games"] < 2:
+            del matchup_stats[champ_id]
+
+    for champ in matchup_stats.values():
+        champ["winrate"] = round((champ["yourWins"]/champ["games"])*100)
+        average_kills = round((champ["myKills"]/champ["games"]),2)
+        average_deaths = round((champ["myDeaths"]/champ["games"]),2)
+        average_assists = round((champ["myAssists"]/champ["games"]),2)
+
+        del champ["myKills"]
+        del champ["myDeaths"]
+        del champ["myAssists"]
+        champ["kda"] = round((average_kills+average_assists)/average_deaths,2)
+
+    
+
+    result = sorted(matchup_stats.values(), key=lambda c: c["winrate"], reverse=False)
     return jsonify(result)

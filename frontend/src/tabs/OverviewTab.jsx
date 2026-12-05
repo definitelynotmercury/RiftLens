@@ -25,7 +25,8 @@ function OverviewTab({player,queueFilter,gameCount}){
 
     const [gameStatBar,setGameStatBar] = useState(null)
     const [championPoolStats,setChampionPoolStats] = useState([])
-    const cell = "bg-[#0c1620] p-4 flex items-center";
+    const [matchupStats,setMatchupStats] = useState([])
+    const cell = "bg-[#0c1620] p-2 flex items-center";
 
 
     useEffect(()=>{
@@ -42,9 +43,17 @@ function OverviewTab({player,queueFilter,gameCount}){
             const res = await fetch(`${BASEURL}/api/overview/championpoolstats/${player.puuid}?queueFilter=${queueFilter}&gameCount=${gameCount}`)
             const data = await res.json()
             setChampionPoolStats(data)
-            console.log(data)
         }
         loadChampionPoolStats()
+    },[player.puuid, queueFilter, gameCount])
+
+    useEffect(()=>{
+        async function loadMatchupStats(){
+            const res = await fetch(`${BASEURL}/api/overview/matchupstats/${player.puuid}?queueFilter=${queueFilter}&gameCount=${gameCount}`)
+            const data = await res.json()
+            setMatchupStats(data)
+        }
+        loadMatchupStats()
     },[player.puuid, queueFilter, gameCount])
 
 
@@ -114,7 +123,7 @@ function OverviewTab({player,queueFilter,gameCount}){
                                         <img
                                             src={`https://ddragon.leagueoflegends.com/cdn/${ddVersion}/img/champion/${i.championName}.png`}
                                             alt={i.championName}
-                                            className="h-7.5 w-7.5 rounded border border-[#202d3a]"
+                                            className="h-10 w-10 rounded border border-[#202d3a]"
                                         />
                                     )}
                                     <p className="font-display text-white">{i.championName}</p>
@@ -147,11 +156,44 @@ function OverviewTab({player,queueFilter,gameCount}){
                         </div>
                 </div>
                 <div className="flex flex-col bg-[#202d3a] border border-[#202d3a] rounded overflow-hidden gap-px">
-                    <div className="flex flex-col gap-2 bg-[#0c1620] p-4 flex-1">
-                        <p className="font-display text-[white]">PROBLEM MATCHUPS</p>
-                        <p className="font-sans text-xs text-[#8d9aa7]">Lane opponents you struggle against regardless of what you play (2+ games).</p>
+                    <div className="grid grid-col-1 bg-[#202d3a] border border-[#202d3a] rounded overflow-hidden gap-px">
+                        <div className="bg-[#0c1620] p-4 gap-2 flex flex-col">
+                            <p className="font-display text-[white]">PROBLEM MATCHUPS</p>
+                            <p className="font-sans text-xs text-[#8d9aa7]">Lane opponents you struggle against regardless of what you play (2+ games).</p>
+                        </div>
+                        {matchupStats.map((i =>
+                            <Fragment key={i.championName}>
+                                <div className=" bg-[#0c1620] flex flex-row gap-2 items-center">
+                                    <div className=" p-3 flex">
+                                        {ddVersion && (
+                                            <img
+                                                src={`https://ddragon.leagueoflegends.com/cdn/${ddVersion}/img/champion/${i.championName}.png`}
+                                                alt={i.championName}
+                                                className="h-10 w-10 rounded border border-[#202d3a]"
+                                            />
+                                        )}
+                                    </div>
+                                    <div className="flex flex-col items-start gap-1 w-full mr-4">
+                                        <div className="flex flex-row justify-between w-full">
+                                            <p className="font-display">{i.championName}</p>
+                                            <p className="font-display">{i.winrate}%</p>
+                                        </div>
+                                        <div className="h-1.5 w-full rounded-full overflow-hidden bg-[#a94048]">
+                                             <div
+                                                className="h-full bg-[#37aae3]"
+                                                style={{ width: `${i.winrate}%` }}
+                                            />
+                                        </div>
+                                        <div>
+                                            <p className="font-sans text-xs text-[#8d9aa7]">{i.yourWins}W{i.yourLosses} • your KDA {i.kda}</p>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                            </Fragment>
+                        ))}
                     </div>
-                    
+                    <div className="flex-1 bg-[#0c1620]" />
                 </div>
             </div>
             <div className="bg-[#202d3a] border border-[#202d3a] rounded gap-px grid grid-cols-1">

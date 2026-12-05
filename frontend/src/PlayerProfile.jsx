@@ -182,7 +182,7 @@ function PlayerProfile(){
                             <p className="text-[#8d9aa7]">{player.region} • {player.gamesLoaded} recent games loaded</p>
                         </div>
                     </div>
-                    <div className="flex flex-row gap-3">
+                    <div className="flex flex-col md:flex-row gap-3">
                         {player.ranked
                             .filter(q => RANKED_ORDER.includes(q.queue_type))
                             .sort((a, b) => RANKED_ORDER.indexOf(a.queue_type) - RANKED_ORDER.indexOf(b.queue_type))
