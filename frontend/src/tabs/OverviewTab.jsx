@@ -161,14 +161,14 @@ function OverviewTab({player,queueFilter,gameCount}){
                                 </div>
                                 <div className={`${cell} justify-end`}>
                                     <div className="flex flex-col items-end">
-                                    <p className={`font-display ${getKdaColor(i.kda)}`}>{i.kda}</p>
+                                    <p className={`font-display ${getKdaColor(i.kda)}`}>{i.kda.toFixed(2)}</p>
                                     <p className="font-display text-xs text-[#8d9aa7]">
                                         {i.averageKills}/{i.averageDeath}/{i.averageAssists}
                                     </p>
                                     </div>
                                 </div>
                                 <div className={`${cell} justify-end`}>
-                                    <p className="font-display text-white">{i.averageCSperMinute}</p>
+                                    <p className="font-display text-white">{i.averageCSperMinute.toFixed(1)}</p>
                                 </div>
                                 </Fragment>
                             ))}
