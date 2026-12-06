@@ -326,3 +326,110 @@ def compute_matchups_stats(puuid):
 
     result = sorted(matchup_stats.values(), key=lambda c: c["winrate"], reverse=False)
     return jsonify(result)
+
+@overview_bp.route('/api/overview/patchstats/<puuid>', methods=['GET'])
+def compute_patch_stats(puuid):
+    queue_filter = request.args.get('queueFilter','all')
+    game_count = request.args.get('gameCount',50, type=int)
+    
+    filters = []
+    params = [puuid]
+    
+    if queue_filter != 'all':
+        filters.append('queue_id = %s')
+        params.append(int(queue_filter))
+    
+    clause = "".join(f" AND {condition}" for condition in filters)
+    
+    params.append(game_count)
+    
+    conn = get_conn()
+    cursor = conn.cursor()
+    
+    cursor.execute(f"""
+        SELECT match_id
+        FROM summoner_matches
+        WHERE puuid = %s {clause}
+        ORDER BY game_creation DESC
+        LIMIT %s;
+    """, params)
+    
+    match_ids = cursor.fetchall()
+
+    patch_stats = {}
+
+
+    for match in match_ids:
+    
+            cursor.execute("""
+                SELECT *
+                FROM cached_matches
+                WHERE match_id = %s
+            """,[match["match_id"]])
+    
+            data = cursor.fetchone()
+    
+            match_data = data["raw"]
+    
+            me = next(p for p in match_data["info"]["participants"] if p["puuid"] == puuid)
+
+            patch_ver = match_data["info"]["gameVersion"]
+
+            patch_ver = patch_ver.split('.')
+            patch_ver = patch_ver[0] + "." + patch_ver[1]
+
+
+            if patch_ver not in patch_stats:
+                patch_stats[patch_ver] = {
+                    "patchVersion": patch_ver,
+                    "games":0,
+                    "wins":0,
+                    "kills":0,
+                    "deaths":0,
+                    "assists":0,
+                    "champions_played":{}
+                }   
+
+            patch_stats[patch_ver]["games"] += 1
+
+            if(me["win"]):
+                patch_stats[patch_ver]["wins"]+= 1
+
+            patch_stats[patch_ver]["kills"] += me["kills"]
+            patch_stats[patch_ver]["deaths"] += me["deaths"]
+            patch_stats[patch_ver]["assists"] += me["assists"]
+
+            champion_id = me["championId"]
+            champion_name = me["championName"]
+
+            if champion_id not in patch_stats[patch_ver]["champions_played"]:
+                patch_stats[patch_ver]["champions_played"][champion_id] = {
+                    "championId": champion_id,
+                    "championName": champion_name,
+                    "games":0
+                }
+
+            patch_stats[patch_ver]["champions_played"][champion_id]["games"] += 1
+            
+
+            
+
+
+    for patch in patch_stats.values():
+        patch["winrate"] = round((patch["wins"]/patch["games"])*100)
+        average_kills = round((patch["kills"]/patch["games"]),2)
+        average_deaths = round((patch["deaths"]/patch["games"]),2)
+        average_assists = round((patch["assists"]/patch["games"]),2)
+
+        patch["kda"] = round((average_kills+average_assists)/average_deaths,2)
+
+        del patch["kills"]
+        del patch["deaths"]
+        del patch["assists"]
+
+        patch["champions_played"] = sorted(patch["champions_played"].values(), key=lambda c: c["games"], reverse=True)[:3]
+        
+
+
+    #return (me)
+    return jsonify(list(patch_stats.values()))
