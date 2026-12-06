@@ -1,4 +1,4 @@
-from flask import Blueprint, jsonify,request
+from flask import Blueprint, jsonify, request
 import os
 from dotenv import load_dotenv
 import requests
@@ -19,9 +19,10 @@ QUEUES = {
     1700: "Arena",
 }
 
-overview_bp = Blueprint('overview',__name__)
+overview_bp = Blueprint('overview', __name__)
 load_dotenv()
-api_key=os.getenv("RIOT_API")
+api_key = os.getenv("RIOT_API")
+
 
 def get_conn():
     return psycopg2.connect(
@@ -33,10 +34,10 @@ def get_conn():
         cursor_factory=RealDictCursor,
     )
 
-@overview_bp.route('/api/overview/gamestatbar/<puuid>', methods=['GET'])
-def compute_overview_stats(puuid):
-    queue_filter = request.args.get('queueFilter','all')
-    game_count = request.args.get('gameCount',50, type=int)
+
+def get_match_ids(cursor, puuid):
+    queue_filter = request.args.get('queueFilter', 'all')
+    game_count = request.args.get('gameCount', 50, type=int)
 
     filters = []
     params = [puuid]
@@ -49,9 +50,6 @@ def compute_overview_stats(puuid):
 
     params.append(game_count)
 
-    conn = get_conn()
-    cursor = conn.cursor()
-
     cursor.execute(f"""
         SELECT match_id
         FROM summoner_matches
@@ -60,126 +58,131 @@ def compute_overview_stats(puuid):
         LIMIT %s;
     """, params)
 
-    match_ids = cursor.fetchall()
+    return cursor.fetchall()
 
 
-    wins = 0
-    losses = 0
-    winrate = 0
-    kills = []
-    deaths = []
-    assists = []
-    cs_per_minute = []
-    kp_list = []
-    vision_per_minute = []
+@overview_bp.route('/api/overview/gamestatbar/<puuid>', methods=['GET'])
+def compute_overview_stats(puuid):
+    conn = get_conn()
+    try:
+        cursor = conn.cursor()
 
+        match_ids = get_match_ids(cursor, puuid)
 
-    for match in match_ids:
+        wins = 0
+        losses = 0
+        winrate = 0
+        kills = []
+        deaths = []
+        assists = []
+        cs_per_minute = []
+        kp_list = []
+        vision_per_minute = []
+
+        id_list = [m["match_id"] for m in match_ids]
 
         cursor.execute("""
-            SELECT *
+            SELECT match_id, raw
             FROM cached_matches
-            WHERE match_id = %s
-        """,[match["match_id"]])
+            WHERE match_id = ANY(%s)
+        """, [id_list])
 
-        data = cursor.fetchone()
+        cached = {row["match_id"]: row["raw"] for row in cursor.fetchall()}
 
-        match_data = data["raw"]
+        for match in match_ids:
 
-        me = next(p for p in match_data["info"]["participants"] if p["puuid"] == puuid)
+            match_data = cached.get(match["match_id"])
 
+            if match_data is None:
+                continue
 
-        if(me["win"]):
-            wins += 1
-        else:
-            losses += 1
+            me = next((p for p in match_data["info"]["participants"] if p["puuid"] == puuid), None)
 
+            if me is None:
+                continue
 
-        kills.append(int(me["kills"]))
-        deaths.append(int(me["deaths"]))
-        assists.append(int(me["assists"]))
+            if match_data["info"]["gameDuration"] < 300:  # skip remakes
+                continue
 
-        cs_per_minute.append(round((me["totalMinionsKilled"] + me["neutralMinionsKilled"]) / (match_data["info"]["gameDuration"]/60),1))
+            if me["win"]:
+                wins += 1
+            else:
+                losses += 1
 
-        team_kills = sum(p["kills"] for p in match_data["info"]["participants"] if p["teamId"] == me["teamId"])
-        kp_list.append(round(((me["kills"] + me["assists"]) / team_kills) * 100, 1) if team_kills > 0 else 0)
+            kills.append(int(me["kills"]))
+            deaths.append(int(me["deaths"]))
+            assists.append(int(me["assists"]))
 
+            cs_per_minute.append(round((me["totalMinionsKilled"] + me["neutralMinionsKilled"]) / (match_data["info"]["gameDuration"] / 60), 1))
 
-        vision_per_minute.append(me["visionScore"] / (match_data["info"]["gameDuration"] / 60))
+            team_kills = sum(p["kills"] for p in match_data["info"]["participants"] if p["teamId"] == me["teamId"])
+            kp_list.append(round(((me["kills"] + me["assists"]) / team_kills) * 100, 1) if team_kills > 0 else 0)
 
-    winrate = round((wins / (wins + losses)) * 100, 1) if wins else 0
+            vision_per_minute.append(me["visionScore"] / (match_data["info"]["gameDuration"] / 60))
 
-    avg_kills = round(mean(kills), 2) if kills else 0
-    avg_deaths = round(mean(deaths), 2) if deaths else 0
-    avg_assists = round(mean(assists), 2) if assists else 0
-    kda = round((avg_kills + avg_assists) /avg_deaths,2)
+        winrate = round((wins / (wins + losses)) * 100, 1) if wins else 0
 
-    avg_cs_per_minute = round(mean(cs_per_minute),1)
+        avg_kills = round(mean(kills), 2) if kills else 0
+        avg_deaths = round(mean(deaths), 2) if deaths else 0
+        avg_assists = round(mean(assists), 2) if assists else 0
+        kda = round((avg_kills + avg_assists) / (avg_deaths or 1), 2)
 
-    avg_kp = round(mean(kp_list),) if kp_list else 0
+        avg_cs_per_minute = round(mean(cs_per_minute), 1) if cs_per_minute else 0
 
-    avg_vision_score = round(mean(vision_per_minute), 2) if vision_per_minute else 0
+        avg_kp = round(mean(kp_list)) if kp_list else 0
 
-    #return jsonify(match_data)
+        avg_vision_score = round(mean(vision_per_minute), 2) if vision_per_minute else 0
 
-    return jsonify({
-        "wins": wins,
-        "losses": losses,
-        "winrate": winrate,
-        "averageKills": avg_kills,
-        "averageDeaths": avg_deaths,
-        "averageAssits": avg_assists,
-        "kda": kda,
-        "csPerMinute": avg_cs_per_minute,
-        "killParticipation": avg_kp,
-        "visionPerMinute": avg_vision_score
-    })
+        return jsonify({
+            "wins": wins,
+            "losses": losses,
+            "winrate": winrate,
+            "averageKills": avg_kills,
+            "averageDeaths": avg_deaths,
+            "averageAssists": avg_assists,
+            "kda": kda,
+            "csPerMinute": avg_cs_per_minute,
+            "killParticipation": avg_kp,
+            "visionPerMinute": avg_vision_score
+        })
+    finally:
+        conn.close()
 
 
 @overview_bp.route('/api/overview/championpoolstats/<puuid>', methods=['GET'])
 def compute_champion_pool_stats(puuid):
-    queue_filter = request.args.get('queueFilter','all')
-    game_count = request.args.get('gameCount',50, type=int)
-    
-    filters = []
-    params = [puuid]
-    
-    if queue_filter != 'all':
-        filters.append('queue_id = %s')
-        params.append(int(queue_filter))
-    
-    clause = "".join(f" AND {condition}" for condition in filters)
-    
-    params.append(game_count)
-    
     conn = get_conn()
-    cursor = conn.cursor()
-    
-    cursor.execute(f"""
-        SELECT match_id
-        FROM summoner_matches
-        WHERE puuid = %s {clause}
-        ORDER BY game_creation DESC
-        LIMIT %s;
-    """, params)
-    
-    match_ids = cursor.fetchall()
+    try:
+        cursor = conn.cursor()
 
-    champion_stats = {}
+        match_ids = get_match_ids(cursor, puuid)
 
-    for match in match_ids:
-    
-            cursor.execute("""
-                SELECT *
-                FROM cached_matches
-                WHERE match_id = %s
-            """,[match["match_id"]])
-    
-            data = cursor.fetchone()
-    
-            match_data = data["raw"]
-    
-            me = next(p for p in match_data["info"]["participants"] if p["puuid"] == puuid)
+        champion_stats = {}
+
+        id_list = [m["match_id"] for m in match_ids]
+
+        cursor.execute("""
+            SELECT match_id, raw
+            FROM cached_matches
+            WHERE match_id = ANY(%s)
+        """, [id_list])
+
+        cached = {row["match_id"]: row["raw"] for row in cursor.fetchall()}
+
+        for match in match_ids:
+
+            match_data = cached.get(match["match_id"])
+
+            if match_data is None:
+                continue
+
+            me = next((p for p in match_data["info"]["participants"] if p["puuid"] == puuid), None)
+
+            if me is None:
+                continue
+
+            if match_data["info"]["gameDuration"] < 300:  # skip remakes
+                continue
 
             champ_id = me["championId"]
 
@@ -188,17 +191,17 @@ def compute_champion_pool_stats(puuid):
                     "championId": champ_id,
                     "championName": me["championName"],
                     "games": 0,
-                    "wins":0,
-                    "losses":0,
+                    "wins": 0,
+                    "losses": 0,
                     "totalKills": 0,
                     "totalDeaths": 0,
                     "totalAssists": 0,
-                    "totalCSperMinute":0
+                    "totalCSperMinute": 0
                 }
 
             champion_stats[champ_id]["games"] += 1
 
-            if(me["win"]):
+            if me["win"]:
                 champion_stats[champ_id]["wins"] += 1
             else:
                 champion_stats[champ_id]["losses"] += 1
@@ -206,77 +209,72 @@ def compute_champion_pool_stats(puuid):
             champion_stats[champ_id]["totalKills"] += me["kills"]
             champion_stats[champ_id]["totalDeaths"] += me["deaths"]
             champion_stats[champ_id]["totalAssists"] += me["assists"]
-            champion_stats[champ_id]["totalCSperMinute"] += round((me["totalMinionsKilled"] + me["neutralMinionsKilled"]) / (match_data["info"]["gameDuration"]/60),1)
+            champion_stats[champ_id]["totalCSperMinute"] += round((me["totalMinionsKilled"] + me["neutralMinionsKilled"]) / (match_data["info"]["gameDuration"] / 60), 1)
 
-    for champ in champion_stats.values():
+        for champ in champion_stats.values():
 
-        champ["winrate"] = round((champ["wins"]/champ["games"])*100)
+            champ["winrate"] = round((champ["wins"] / champ["games"]) * 100)
 
-        champ["averageKills"] = round(champ["totalKills"] / champ["games"], 1)
-        del champ["totalKills"]   # optional: drop the helper field
+            champ["averageKills"] = round(champ["totalKills"] / champ["games"], 1)
+            del champ["totalKills"]
 
-        champ["averageDeath"] = round(champ["totalDeaths"] / champ["games"], 1)
-        del champ["totalDeaths"]   # optional: drop the helper field
+            champ["averageDeath"] = round(champ["totalDeaths"] / champ["games"], 1)
+            del champ["totalDeaths"]
 
-        champ["averageAssists"] = round(champ["totalAssists"] / champ["games"], 1)
-        del champ["totalAssists"]   # optional: drop the helper field
+            champ["averageAssists"] = round(champ["totalAssists"] / champ["games"], 1)
+            del champ["totalAssists"]
 
-        champ["kda"] = round((champ["averageKills"]+champ["averageAssists"])/champ["averageDeath"],2)
+            champ["kda"] = round((champ["averageKills"] + champ["averageAssists"]) / (champ["averageDeath"] or 1), 2)
 
-        champ["averageCSperMinute"] = round(champ["totalCSperMinute"]/champ["games"],1)
-        del champ["totalCSperMinute"]
-    result = sorted(champion_stats.values(), key=lambda c: c["games"], reverse=True)
-    return jsonify(result)
+            champ["averageCSperMinute"] = round(champ["totalCSperMinute"] / champ["games"], 1)
+            del champ["totalCSperMinute"]
+
+        result = sorted(champion_stats.values(), key=lambda c: c["games"], reverse=True)
+        return jsonify(result)
+    finally:
+        conn.close()
 
 
 @overview_bp.route('/api/overview/matchupstats/<puuid>', methods=['GET'])
 def compute_matchups_stats(puuid):
-    queue_filter = request.args.get('queueFilter','all')
-    game_count = request.args.get('gameCount',50, type=int)
-    
-    filters = []
-    params = [puuid]
-    
-    if queue_filter != 'all':
-        filters.append('queue_id = %s')
-        params.append(int(queue_filter))
-    
-    clause = "".join(f" AND {condition}" for condition in filters)
-    
-    params.append(game_count)
-    
     conn = get_conn()
-    cursor = conn.cursor()
-    
-    cursor.execute(f"""
-        SELECT match_id
-        FROM summoner_matches
-        WHERE puuid = %s {clause}
-        ORDER BY game_creation DESC
-        LIMIT %s;
-    """, params)
-    
-    match_ids = cursor.fetchall()
+    try:
+        cursor = conn.cursor()
 
-    matchup_stats = {}
+        match_ids = get_match_ids(cursor, puuid)
 
+        matchup_stats = {}
 
-    for match in match_ids:
-    
-            cursor.execute("""
-                SELECT *
-                FROM cached_matches
-                WHERE match_id = %s
-            """,[match["match_id"]])
-    
-            data = cursor.fetchone()
-    
-            match_data = data["raw"]
-    
-            me = next(p for p in match_data["info"]["participants"] if p["puuid"] == puuid)
+        id_list = [m["match_id"] for m in match_ids]
+
+        cursor.execute("""
+            SELECT match_id, raw
+            FROM cached_matches
+            WHERE match_id = ANY(%s)
+        """, [id_list])
+
+        cached = {row["match_id"]: row["raw"] for row in cursor.fetchall()}
+
+        for match in match_ids:
+
+            match_data = cached.get(match["match_id"])
+
+            if match_data is None:
+                continue
+
+            me = next((p for p in match_data["info"]["participants"] if p["puuid"] == puuid), None)
+
+            if me is None:
+                continue
+
+            if match_data["info"]["gameDuration"] < 300:  # skip remakes
+                continue
 
             my_teamId = me["teamId"]
             my_position = me["teamPosition"]
+
+            if not my_position:  # ARAM / Arena have no positions
+                continue
 
             for p in match_data["info"]["participants"]:
                 if p["teamPosition"] == my_position and p["teamId"] != my_teamId:
@@ -287,12 +285,12 @@ def compute_matchups_stats(puuid):
                         matchup_stats[champ_id] = {
                             "championId": champ_id,
                             "championName": p["championName"],
-                            "games":0,
+                            "games": 0,
                             "yourWins": 0,
                             "yourLosses": 0,
-                            "myKills":0,
-                            "myDeaths":0,
-                            "myAssists":0,
+                            "myKills": 0,
+                            "myDeaths": 0,
+                            "myAssists": 0,
                         }
 
                     matchup_stats[champ_id]["games"] += 1
@@ -305,95 +303,83 @@ def compute_matchups_stats(puuid):
                     matchup_stats[champ_id]["myKills"] += me["kills"]
                     matchup_stats[champ_id]["myDeaths"] += me["deaths"]
                     matchup_stats[champ_id]["myAssists"] += me["assists"]
-                    
 
-    for champ_id in list(matchup_stats.keys()):
-        if matchup_stats[champ_id]["games"] < 2:
-            del matchup_stats[champ_id]
+        for champ_id in list(matchup_stats.keys()):
+            if matchup_stats[champ_id]["games"] < 2:
+                del matchup_stats[champ_id]
 
-    for champ in matchup_stats.values():
-        champ["winrate"] = round((champ["yourWins"]/champ["games"])*100)
-        average_kills = round((champ["myKills"]/champ["games"]),2)
-        average_deaths = round((champ["myDeaths"]/champ["games"]),2)
-        average_assists = round((champ["myAssists"]/champ["games"]),2)
+        for champ in matchup_stats.values():
+            champ["winrate"] = round((champ["yourWins"] / champ["games"]) * 100)
+            average_kills = round((champ["myKills"] / champ["games"]), 2)
+            average_deaths = round((champ["myDeaths"] / champ["games"]), 2)
+            average_assists = round((champ["myAssists"] / champ["games"]), 2)
 
-        del champ["myKills"]
-        del champ["myDeaths"]
-        del champ["myAssists"]
-        champ["kda"] = round((average_kills+average_assists)/average_deaths,2)
+            del champ["myKills"]
+            del champ["myDeaths"]
+            del champ["myAssists"]
+            champ["kda"] = round((average_kills + average_assists) / (average_deaths or 1), 2)
 
-    
+        result = sorted(matchup_stats.values(), key=lambda c: c["winrate"], reverse=False)
+        return jsonify(result)
+    finally:
+        conn.close()
 
-    result = sorted(matchup_stats.values(), key=lambda c: c["winrate"], reverse=False)
-    return jsonify(result)
 
 @overview_bp.route('/api/overview/patchstats/<puuid>', methods=['GET'])
 def compute_patch_stats(puuid):
-    queue_filter = request.args.get('queueFilter','all')
-    game_count = request.args.get('gameCount',50, type=int)
-    
-    filters = []
-    params = [puuid]
-    
-    if queue_filter != 'all':
-        filters.append('queue_id = %s')
-        params.append(int(queue_filter))
-    
-    clause = "".join(f" AND {condition}" for condition in filters)
-    
-    params.append(game_count)
-    
     conn = get_conn()
-    cursor = conn.cursor()
-    
-    cursor.execute(f"""
-        SELECT match_id
-        FROM summoner_matches
-        WHERE puuid = %s {clause}
-        ORDER BY game_creation DESC
-        LIMIT %s;
-    """, params)
-    
-    match_ids = cursor.fetchall()
+    try:
+        cursor = conn.cursor()
 
-    patch_stats = {}
+        match_ids = get_match_ids(cursor, puuid)
 
+        patch_stats = {}
 
-    for match in match_ids:
-    
-            cursor.execute("""
-                SELECT *
-                FROM cached_matches
-                WHERE match_id = %s
-            """,[match["match_id"]])
-    
-            data = cursor.fetchone()
-    
-            match_data = data["raw"]
-    
-            me = next(p for p in match_data["info"]["participants"] if p["puuid"] == puuid)
+        id_list = [m["match_id"] for m in match_ids]
+
+        cursor.execute("""
+            SELECT match_id, raw
+            FROM cached_matches
+            WHERE match_id = ANY(%s)
+        """, [id_list])
+
+        cached = {row["match_id"]: row["raw"] for row in cursor.fetchall()}
+
+        for match in match_ids:
+
+            match_data = cached.get(match["match_id"])
+
+            if match_data is None:
+                continue
+
+            me = next((p for p in match_data["info"]["participants"] if p["puuid"] == puuid), None)
+
+            if me is None:
+                continue
+
+            if match_data["info"]["gameDuration"] < 300:  # skip remakes
+                continue
 
             patch_ver = match_data["info"]["gameVersion"]
 
             patch_ver = patch_ver.split('.')
             patch_ver = patch_ver[0] + "." + patch_ver[1]
 
-
             if patch_ver not in patch_stats:
                 patch_stats[patch_ver] = {
                     "patchVersion": patch_ver,
-                    "games":0,
-                    "wins":0,
-                    "kills":0,
-                    "deaths":0,
-                    "assists":0,
-                    "champions_played":{}
-                }   
+                    "games": 0,
+                    "wins": 0,
+                    "kills": 0,
+                    "deaths": 0,
+                    "assists": 0,
+                    "champions_played": {}
+                }
 
             patch_stats[patch_ver]["games"] += 1
 
-            if(me["win"]):
-                patch_stats[patch_ver]["wins"]+= 1
+            if me["win"]:
+                patch_stats[patch_ver]["wins"] += 1
 
             patch_stats[patch_ver]["kills"] += me["kills"]
             patch_stats[patch_ver]["deaths"] += me["deaths"]
@@ -406,30 +392,25 @@ def compute_patch_stats(puuid):
                 patch_stats[patch_ver]["champions_played"][champion_id] = {
                     "championId": champion_id,
                     "championName": champion_name,
-                    "games":0
+                    "games": 0
                 }
 
             patch_stats[patch_ver]["champions_played"][champion_id]["games"] += 1
-            
 
-            
+        for patch in patch_stats.values():
+            patch["winrate"] = round((patch["wins"] / patch["games"]) * 100)
+            average_kills = round((patch["kills"] / patch["games"]), 2)
+            average_deaths = round((patch["deaths"] / patch["games"]), 2)
+            average_assists = round((patch["assists"] / patch["games"]), 2)
 
+            patch["kda"] = round((average_kills + average_assists) / (average_deaths or 1), 2)
 
-    for patch in patch_stats.values():
-        patch["winrate"] = round((patch["wins"]/patch["games"])*100)
-        average_kills = round((patch["kills"]/patch["games"]),2)
-        average_deaths = round((patch["deaths"]/patch["games"]),2)
-        average_assists = round((patch["assists"]/patch["games"]),2)
+            del patch["kills"]
+            del patch["deaths"]
+            del patch["assists"]
 
-        patch["kda"] = round((average_kills+average_assists)/average_deaths,2)
+            patch["champions_played"] = sorted(patch["champions_played"].values(), key=lambda c: c["games"], reverse=True)[:3]
 
-        del patch["kills"]
-        del patch["deaths"]
-        del patch["assists"]
-
-        patch["champions_played"] = sorted(patch["champions_played"].values(), key=lambda c: c["games"], reverse=True)[:3]
-        
-
-
-    #return (me)
-    return jsonify(list(patch_stats.values()))
+        return jsonify(list(patch_stats.values()))
+    finally:
+        conn.close()

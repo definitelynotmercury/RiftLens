@@ -103,7 +103,7 @@ function OverviewTab({player,queueFilter,gameCount}){
                 <div className="p-4 bg-[#0c1620]"> 
                     <p className="font-display text-[#8d9aa7]">KDA</p>
                     <p className={`font-display text-2xl ${getKdaColor(gameStatBar?.["kda"])} `}>{gameStatBar?.["kda"]}</p>
-                    <p className="font-sans text-[#8d9aa7] text-xs">{gameStatBar?.["averageKills"]} / {gameStatBar?.["averageDeaths"]} / {gameStatBar?.["averageAssits"]}</p>
+                    <p className="font-sans text-[#8d9aa7] text-xs">{gameStatBar?.["averageKills"]} / {gameStatBar?.["averageDeaths"]} / {gameStatBar?.["averageAssists"]}</p>
                 </div>
                 <div className="p-4 bg-[#0c1620]">
                     <p className="font-display text-[#8d9aa7]">CS / MIN</p>
@@ -120,7 +120,7 @@ function OverviewTab({player,queueFilter,gameCount}){
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-[3fr_2fr] gap-4 mb-4">
-                <div className="grid grid-col-1 bg-[#202d3a] border border-[#202d3a] rounded overflow-hidden gap-px">
+                <div className="grid grid-cols-1 grid-rows-[auto_1fr] bg-[#202d3a] border border-[#202d3a] rounded overflow-hidden gap-px">
                     <div className="flex flex-col gap-2 bg-[#0c1620] p-4">
                         <p className="font-display text-[white]">CHAMPION POOL</p>
                         <p className="font-sans text-xs text-[#8d9aa7]">Select a champion for matchups, builds, duration and trend.</p>
@@ -268,13 +268,13 @@ function OverviewTab({player,queueFilter,gameCount}){
                                 />
 
                                 <Line
-                                    yAxisId="left"
-                                    dataKey="winrate"
-                                    type="monotone"
-                                    stroke="#e0b85a"
-                                    strokeWidth={2}
-                                    dot={{ r: 5, fill: "#fff", stroke: "#e0b85a", strokeWidth: 2 }}
-                                />
+                                yAxisId="left"
+                                dataKey="winrate"
+                                type="monotone"
+                                stroke="#e0b85a"
+                                strokeWidth={2}
+                                dot={{ r: 5, fill: "#fff", stroke: "#e0b85a", strokeWidth: 2 }}
+                            />
                                 
 
                             </ComposedChart>

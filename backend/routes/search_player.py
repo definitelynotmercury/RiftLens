@@ -101,7 +101,11 @@ def lookup_player():
         cursor.execute("""
             INSERT INTO summoners (puuid, game_name, tagline, server)
             VALUES (%s, %s, %s, %s)
-            ON CONFLICT (puuid) DO NOTHING
+            ON CONFLICT (puuid)
+            DO UPDATE SET
+                game_name = EXCLUDED.game_name,
+                tagline   = EXCLUDED.tagline,
+                server    = EXCLUDED.server;
         """, (puuid, game_name, tagline, server))
         conn.commit()
     else:
