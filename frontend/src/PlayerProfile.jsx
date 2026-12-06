@@ -168,11 +168,16 @@ function PlayerProfile(){
                 <div className="gap-3 py-4 flex flex-col md:h-30 md:flex-row md:items-center md:justify-between">
                     <div className="flex flex-row gap-3">
                         {ddVersion && (
-                            <img
-                                src={`https://ddragon.leagueoflegends.com/cdn/${ddVersion}/img/profileicon/${player.profileIconId}.png`}
-                                alt="Profile icon"
-                                className="h-20 w-20 rounded border border-[#202d3a]"
-                            />
+                            <div className="relative h-20 w-20 shrink-0 mb-2">
+                                <img
+                                    src={`https://ddragon.leagueoflegends.com/cdn/${ddVersion}/img/profileicon/${player.profileIconId}.png`}
+                                    alt="Profile icon"
+                                    className="h-20 w-20 rounded border-2 border-[#d9b36a]"
+                                />
+                                <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 rounded border border-[#d9b36a] bg-[#0c1620] px-2 py-0.5 text-xs font-bold leading-none text-[#ede7db]">
+                                    {player.summonerLevel}
+                                </span>
+                            </div>
                         )}
                         <div className="flex flex-col gap-1">
                             <div className="flex flex-row gap-3 font-display">
