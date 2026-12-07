@@ -312,7 +312,7 @@ function OverviewTab({player,queueFilter,gameCount}){
                                                     src={`https://ddragon.leagueoflegends.com/cdn/${ddVersion}/img/champion/${c.championName}.png`}
                                                     alt={c.championName}
                                                     className="h-8 w-8 rounded border border-[#202d3a]"
-                                                
+                                                    key={c.championName}
                                                 />
                                             ))}
                                         </div>
