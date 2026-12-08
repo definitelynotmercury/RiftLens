@@ -19,7 +19,7 @@ QUEUES = {
     1700: "Arena",
 }
 
-overview_bp = Blueprint('overview', __name__)
+overview_tab_bp = Blueprint('overview_tab', __name__)
 load_dotenv()
 api_key = os.getenv("RIOT_API")
 
@@ -61,7 +61,7 @@ def get_match_ids(cursor, puuid):
     return cursor.fetchall()
 
 
-@overview_bp.route('/api/overview/gamestatbar/<puuid>', methods=['GET'])
+@overview_tab_bp.route('/api/overview/gamestatbar/<puuid>', methods=['GET'])
 def compute_overview_stats(puuid):
     conn = get_conn()
     try:
@@ -149,7 +149,7 @@ def compute_overview_stats(puuid):
         conn.close()
 
 
-@overview_bp.route('/api/overview/championpoolstats/<puuid>', methods=['GET'])
+@overview_tab_bp.route('/api/overview/championpoolstats/<puuid>', methods=['GET'])
 def compute_champion_pool_stats(puuid):
     conn = get_conn()
     try:
@@ -235,7 +235,7 @@ def compute_champion_pool_stats(puuid):
         conn.close()
 
 
-@overview_bp.route('/api/overview/matchupstats/<puuid>', methods=['GET'])
+@overview_tab_bp.route('/api/overview/matchupstats/<puuid>', methods=['GET'])
 def compute_matchups_stats(puuid):
     conn = get_conn()
     try:
@@ -325,7 +325,7 @@ def compute_matchups_stats(puuid):
         conn.close()
 
 
-@overview_bp.route('/api/overview/patchstats/<puuid>', methods=['GET'])
+@overview_tab_bp.route('/api/overview/patchstats/<puuid>', methods=['GET'])
 def compute_patch_stats(puuid):
     conn = get_conn()
     try:

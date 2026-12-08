@@ -74,7 +74,6 @@ function OverviewTab({player,queueFilter,gameCount}){
         async function loadVersion(){
             const res = await fetch("https://ddragon.leagueoflegends.com/api/versions.json")
             const versions = await res.json()
-            console.log(versions[0])
             setDdVersion(versions[0])
         }
         loadVersion()
