@@ -27,9 +27,10 @@ function ChampionsTab({player,queueFilter,gameCount}){
             const data = await res.json()
             setChampionList(data)
             setSelectedChampionId(data[0]?.championId)
+            console.log(data[0]?.championId)
         }
         loadChampionList()
-    },[])
+    },[player.puuid, queueFilter, gameCount])
 
     useEffect(()=>{
         if (!selectedChampionId) return
@@ -74,17 +75,41 @@ function ChampionsTab({player,queueFilter,gameCount}){
                         ))}
                     </div>
                     <div className="flex flex-col gap-3">
-                        <div className="bg-[#0c1620] w-full items-center p-4">
-                            <div className="flex flex-row gap-2 items-center">
-                                <img
-                                src={`https://ddragon.leagueoflegends.com/cdn/${ddVersion}/img/champion/${summaryStat.championName}.png`}
-                                alt={`${summaryStat.championName}`}
-                                className="w-15 h-5=15"
-                                />
-                                <p className="font-display text-4xl">{summaryStat.championName}</p>
-                                <div className="flex flex-col gap-2">
-                                    <p className="font-display ">Games</p>
-                                    <p className="font-display">{summaryStat.games}</p>
+                        <div className="bg-[#0c1620] w-full items-center p-3 flex rounded border border-[#202d3a]">
+                            <div className="flex flex-col md:flex-row gap-4">
+                                <div className="flex flex-row gap-4 items-center">
+                                    <img
+                                    src={`https://ddragon.leagueoflegends.com/cdn/${ddVersion}/img/champion/${summaryStat.championName}.png`}
+                                    alt={`${summaryStat.championName}`}
+                                    className="w-15 h-15 shrink-0"
+                                    />
+                                    <p className="font-display font-bold text-4xl">{summaryStat.championName}</p>
+                                </div>
+                                <div className="flex flex-row gap-6 items-start">
+                                    <div className="flex flex-col gap-1">
+                                        <p className="font-sans text-[#8d9aa7]">GAMES</p>
+                                        <p className="font-display text-2xl">{summaryStat.games}</p>
+                                        <p className="font-sans text-sm text-[#8d9aa7]">{summaryStat.wins}W {summaryStat.losses}L</p>
+                                    </div>
+                                    <div className="flex flex-col gap-1">
+                                        <p className="font-sans text-[#8d9aa7]">WINRATE</p>
+                                        <p className="font-display text-2xl">{summaryStat.winrate}%</p>
+                                    </div>
+                                    <div className="flex flex-col gap-1">
+                                        <p className="font-sans text-[#8d9aa7]">KDA</p>
+                                        <p className="font-display text-2xl">{summaryStat.kda}</p>
+                                        <p className="font-sans text-sm text-[#8d9aa7]">{summaryStat.kills}/ {summaryStat.deaths}/{summaryStat.assists}</p>
+                                    </div>
+                                    <div className="flex flex-col gap-1">
+                                        <p className="font-sans text-[#8d9aa7]">CS / MIN</p>
+                                        <p className="font-display text-2xl">{summaryStat.csPerMinute}</p>
+                                    </div>
+                                    <div className="flex flex-col gap-1">
+                                        <p className="font-sans text-[#8d9aa7]">SWEER SPOT</p>
+                                        <p className="font-display text-2xl">{summaryStat.sweerSpot}</p>
+                                        {console.log(summaryStat.championName, summaryStat.sweerSpotWinrate)}
+                                        <p className="font-sans text-sm text-[#8d9aa7]">{summaryStat.sweerSpotWinrate}%</p>
+                                    </div>
                                 </div>
                             </div>
                         </div>
