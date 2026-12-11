@@ -1,11 +1,21 @@
 import { useState, useEffect,Fragment } from "react"
+import {
+  ResponsiveContainer, LineChart, Line,
+  XAxis, YAxis, CartesianGrid, Tooltip,
+} from "recharts";
 
 function ChampionsTab({player,queueFilter,gameCount}){
     const BASEURL = "http://127.0.0.1:5000"
     const [ddVersion,setDdVersion] = useState('')
     const [championList, setChampionList] = useState([])
     const [summaryStat,setSummaryStat]= useState([])
+    const [trendStat,setTrendStat]= useState([])
     const [selectedChampionId, setSelectedChampionId] = useState()
+
+    const WinLossDot = ({ cx, cy, payload }) => {
+    if (cx == null || cy == null) return null;
+    return <circle cx={cx} cy={cy} r={3} fill={payload.isWin ? "#38a8e8" : "#e8585a"} />;
+    };
 
     const handleClick = (championId) => {
         setSelectedChampionId(championId)
@@ -27,7 +37,6 @@ function ChampionsTab({player,queueFilter,gameCount}){
             const data = await res.json()
             setChampionList(data)
             setSelectedChampionId(data[0]?.championId)
-            console.log(data[0]?.championId)
         }
         loadChampionList()
     },[player.puuid, queueFilter, gameCount])
@@ -41,6 +50,18 @@ function ChampionsTab({player,queueFilter,gameCount}){
             setSummaryStat(data)
         }
         loadSummaryStat()
+    },[player.puuid,selectedChampionId,queueFilter,gameCount])
+
+    useEffect(()=>{
+        if (!selectedChampionId) return
+        
+        async function loadTrendStat(){
+            const res = await fetch(`${BASEURL}/api/champions_tab/trend/${player.puuid}/${selectedChampionId}?queueFilter=${queueFilter}&gameCount=${gameCount}`)
+            const data = await res.json()
+            setTrendStat(data)
+            console.log(data)
+        }
+        loadTrendStat()
     },[player.puuid,selectedChampionId,queueFilter,gameCount])
 
 
@@ -107,15 +128,20 @@ function ChampionsTab({player,queueFilter,gameCount}){
                                     <div className="flex flex-col gap-1">
                                         <p className="font-sans text-[#8d9aa7]">SWEER SPOT</p>
                                         <p className="font-display text-2xl">{summaryStat.sweerSpot}</p>
-                                        {console.log(summaryStat.championName, summaryStat.sweerSpotWinrate)}
                                         <p className="font-sans text-sm text-[#8d9aa7]">{summaryStat.sweerSpotWinrate}%</p>
                                     </div>
                                 </div>
                             </div>
                         </div>
 
-                        <div className="bg-[#0c1620] w-full">
-                             <p>s</p>
+                        <div className="flex flex-col bg-[#202d3a] rounded border border-[#202d3a] gap-px">
+                            <div className="bg-[#0c1620] p-4">
+                                <p className="font-display font-semibold">PERFORMANCE TREND</p>
+                                <p className="font-sans text-[#8d9aa7] text-xs">Cumulative winrate with 5-game rolling KDA and CS/min, oldest to newest.</p>
+                            </div>
+                            <div className="bg-[#0c1620] p-4 h-56 sm:h-72 lg:h-80 w-full min-w-0">
+                                
+                            </div>
                         </div>
 
                         <div className="bg-[#0c1620] w-full">

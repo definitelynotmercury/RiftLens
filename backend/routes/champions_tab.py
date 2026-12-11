@@ -4,6 +4,7 @@ import os
 import psycopg2
 from statistics import mean
 from psycopg2.extras import RealDictCursor
+from statistics import mean
 
 
 champions_tab_bp = Blueprint('champions_tab',__name__)
@@ -245,3 +246,97 @@ def get_summary(puuid,champ_id):
         conn.close()
 
     return jsonify(summary_stats)
+
+
+@champions_tab_bp.route('/api/champions_tab/trend/<puuid>/<champ_id>', methods=['GET'])
+def get_trend(puuid,champ_id):
+    try:
+        conn = get_conn()
+        cursor = conn.cursor()
+
+        match_ids = get_match_ids(cursor,puuid)
+        match_ids.reverse()
+        id_list = [match["match_id"] for match in match_ids]
+
+        cursor.execute("""
+            SELECT match_id, raw
+            FROM cached_matches
+            WHERE match_id = any(%s)
+            
+        """,[id_list])
+
+        cached_matches = {row["match_id"]:row["raw"] for row in cursor.fetchall()}
+
+        trends_stat = {}
+        kills = []
+        deaths = []
+        assists = []
+        cs_per_minute = []
+        game_count = 0
+        wins = 0
+
+        for match in match_ids:
+            match_data = cached_matches[match["match_id"]]
+
+            if match_data is None:
+                pass
+
+            me = next((p for p in match_data["info"]["participants"] if p["puuid"] == puuid),None)
+
+            if me is None:
+                continue
+
+            if match_data["info"]["gameDuration"] < 300:
+                continue
+
+            if int(champ_id) == me["championId"]:
+                game_count += 1
+                if me['win']:
+                    wins += 1
+
+                winrate = round((wins/game_count)*100)
+
+                kills.append(me["kills"])
+                deaths.append(me["deaths"])
+                assists.append(me["assists"])
+
+                trend_kda = 0
+
+                if game_count < 5:
+                    avg_kills = round(mean(kills),2)
+                    avg_deaths = round(mean(deaths),2)
+                    avg_assists = round(mean(assists),2)
+
+                    trend_kda = round((avg_kills+avg_assists)/(avg_deaths or 1),2)
+                else:
+                    avg_kills = round(mean(kills[-5:]),2)
+                    avg_deaths = round(mean(deaths[-5:]),2)
+                    avg_assists = round(mean(assists[-5:]),2)
+                    trend_kda = round((avg_kills+avg_assists)/(avg_deaths or 1),2)
+
+                value = round((me["totalMinionsKilled"]+ me["neutralMinionsKilled"])/(match_data["info"]["gameDuration"]/60),1)
+                cs_per_minute.append(value)
+
+                trend_avg_cs_per_minute = 0
+                if game_count < 5:
+                    trend_avg_cs_per_minute = round(mean(cs_per_minute),1)
+                else:
+                    trend_avg_cs_per_minute = round(mean(cs_per_minute[-5:]),1)
+
+                single_game_kda = round((me["kills"]+me["assists"])/(me["deaths"] or 1),2)
+                single_game_cs_per_minute = round((me["totalMinionsKilled"]+ me["neutralMinionsKilled"])/(match_data["info"]["gameDuration"]/60),1)
+                trends_stat[game_count] = {
+                    "gameNumber": f"G{game_count}",
+                    "winrate": winrate,
+                    "trend_kda": trend_kda,
+                    "averageCsPerMinute":trend_avg_cs_per_minute,
+                    "thisGameKda":single_game_kda,
+                    "thisGameCsPerMinute":single_game_cs_per_minute,
+                    "isWin": me["win"]
+                }
+
+    finally:
+        cursor.close()
+        conn.close()
+    #return jsonify(value)
+    return jsonify(list(trends_stat.values()))
