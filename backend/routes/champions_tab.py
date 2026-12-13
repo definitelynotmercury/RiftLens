@@ -5,6 +5,7 @@ import psycopg2
 from statistics import mean
 from psycopg2.extras import RealDictCursor
 from statistics import mean
+from datetime import datetime, timezone
 
 
 champions_tab_bp = Blueprint('champions_tab',__name__)
@@ -279,7 +280,7 @@ def get_trend(puuid,champ_id):
             match_data = cached_matches[match["match_id"]]
 
             if match_data is None:
-                pass
+                continue
 
             me = next((p for p in match_data["info"]["participants"] if p["puuid"] == puuid),None)
 
@@ -324,9 +325,14 @@ def get_trend(puuid,champ_id):
                     trend_avg_cs_per_minute = round(mean(cs_per_minute[-5:]),1)
 
                 single_game_kda = round((me["kills"]+me["assists"])/(me["deaths"] or 1),2)
-                single_game_cs_per_minute = round((me["totalMinionsKilled"]+ me["neutralMinionsKilled"])/(match_data["info"]["gameDuration"]/60),1)
+                single_game_cs_per_minute = round((me["totalMinionsKilled"]+ me["neutralMinionsKilled"])/(match_data["info"]
+                ["gameDuration"]/60),1)
+
+                date = datetime.fromtimestamp(match_data["info"]["gameStartTimestamp"] / 1000, tz=timezone.utc)
+                played_at = f"{date:%b} {date.day}"
                 trends_stat[game_count] = {
                     "gameNumber": f"G{game_count}",
+                    "playedAt": played_at,
                     "winrate": winrate,
                     "trend_kda": trend_kda,
                     "averageCsPerMinute":trend_avg_cs_per_minute,
