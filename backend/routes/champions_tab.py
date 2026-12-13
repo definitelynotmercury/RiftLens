@@ -274,7 +274,6 @@ def get_trend(puuid,champ_id):
         assists = []
         cs_per_minute = []
         game_count = 0
-        wins = 0
 
         for match in match_ids:
             match_data = cached_matches[match["match_id"]]
@@ -292,10 +291,6 @@ def get_trend(puuid,champ_id):
 
             if int(champ_id) == me["championId"]:
                 game_count += 1
-                if me['win']:
-                    wins += 1
-
-                winrate = round((wins/game_count)*100)
 
                 kills.append(me["kills"])
                 deaths.append(me["deaths"])
@@ -330,16 +325,28 @@ def get_trend(puuid,champ_id):
 
                 date = datetime.fromtimestamp(match_data["info"]["gameStartTimestamp"] / 1000, tz=timezone.utc)
                 played_at = f"{date:%b} {date.day}"
+
+
+                
                 trends_stat[game_count] = {
                     "gameNumber": f"G{game_count}",
                     "playedAt": played_at,
-                    "winrate": winrate,
                     "trend_kda": trend_kda,
                     "averageCsPerMinute":trend_avg_cs_per_minute,
                     "thisGameKda":single_game_kda,
                     "thisGameCsPerMinute":single_game_cs_per_minute,
-                    "isWin": me["win"]
+                    "isWin": me["win"],
+                    "kills": me["kills"],
+                    "deaths": me["deaths"],
+                    "assists": me["assists"],
                 }
+
+        overall_kda = round((sum(kills) + sum(assists)) / (sum(deaths) or 1), 2)
+        overall_cs = round(mean(cs_per_minute), 1)
+
+        for game in trends_stat.values():
+            game["overallKda"] = overall_kda
+            game["overallCsPerMinute"] = overall_cs
 
     finally:
         cursor.close()

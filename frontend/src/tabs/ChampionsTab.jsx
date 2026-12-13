@@ -1,7 +1,7 @@
 import { useState, useEffect,Fragment } from "react"
 import {
   ResponsiveContainer, LineChart, Line,
-  XAxis, YAxis, CartesianGrid, Tooltip,
+  XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine,
 } from "recharts";
 
 function ChampionsTab({player,queueFilter,gameCount}){
@@ -11,10 +11,70 @@ function ChampionsTab({player,queueFilter,gameCount}){
     const [summaryStat,setSummaryStat]= useState([])
     const [trendStat,setTrendStat]= useState([])
     const [selectedChampionId, setSelectedChampionId] = useState()
+    const overallKda = trendStat[0]?.overallKda;
+    const overallCs = trendStat[0]?.overallCsPerMinute;
 
     const WinLossDot = ({ cx, cy, payload }) => {
-    if (cx == null || cy == null) return null;
-    return <circle cx={cx} cy={cy} r={3} fill={payload.isWin ? "#38a8e8" : "#e8585a"} />;
+        if (cx == null || cy == null) return null;
+        return <circle cx={cx} cy={cy} r={3} fill={payload.isWin ? "#38a8e8" : "#e8585a"} fillOpacity={0.5} />;
+    };
+
+    const KdaTooltip = ({ active, payload }) => {
+    if (!active || !payload?.length) return null;
+    const g = payload[0].payload;
+    return (
+        <div className="bg-[#0c1620] border border-[#202d3a] rounded py-2 px-3 text-xs w-50">
+            <div className="flex flex-col">
+                <div className="flex justify-between items-end">
+                    <p className="text-[#8d9aa7] text-sm">{g.gameNumber} · {g.playedAt}</p>
+                    <p className="font-display text-lg">{g.isWin ? "Win" : "Loss"}</p>
+                </div>
+                <p className="font-display text-sm">{g.kills}/{g.deaths}/{g.assists}</p>
+            </div>
+            <hr className="border-t border-slate-700 my-2" />
+            <div className="flex justify-between items-end">
+                <p className="text-[#8d9aa7] text-sm">This game KDA</p>
+                <p className="font-semibold text-[#d9b36a] text-sm">{g.thisGameKda}</p>
+            </div>
+            <div className="flex justify-between items-end">
+                <p className="text-[#8d9aa7] text-sm">Rolling KDA</p>
+                <p className="font-semibold text-[#d9b36a] text-sm">{g.trend_kda}</p>
+            </div>
+            <div className="flex justify-between items-end">
+                <p className="text-[#8d9aa7] text-sm">Overall KDA</p>
+                <p className="font-semibold text-[#d9b36a] text-sm">{g.overallKda}</p>
+            </div>
+        </div>
+    );
+    };
+
+    const CsTooltip = ({ active, payload }) => {
+    if (!active || !payload?.length) return null;
+    const g = payload[0].payload;
+    return (
+        <div className="bg-[#0c1620] border border-[#202d3a] rounded py-2 px-3 text-xs w-50">
+            <div className="flex flex-col">
+                <div className="flex justify-between items-end">
+                    <p className="text-[#8d9aa7] text-sm">{g.gameNumber} · {g.playedAt}</p>
+                    <p className="font-display text-lg">{g.isWin ? "Win" : "Loss"}</p>
+                </div>
+                <p className="font-display text-sm">{g.kills}/{g.deaths}/{g.assists}</p>
+            </div>
+            <hr className="border-t border-slate-700 my-2" />
+            <div className="flex justify-between items-end">
+                <p className="text-[#8d9aa7] text-sm">This game CS/MIN</p>
+                <p className="font-semibold text-[#d9b36a] text-sm">{g.thisGameCsPerMinute}</p>
+            </div>
+            <div className="flex justify-between items-end">
+                <p className="text-[#8d9aa7] text-sm">Rolling CS/MIN</p>
+                <p className="font-semibold text-[#d9b36a] text-sm">{g.averageCsPerMinute}</p>
+            </div>
+            <div className="flex justify-between items-end">
+                <p className="text-[#8d9aa7] text-sm">Overall CS/MIN</p>
+                <p className="font-semibold text-[#d9b36a] text-sm">{g.overallCsPerMinute}</p>
+            </div>
+        </div>
+    );
     };
 
     const handleClick = (championId) => {
@@ -139,9 +199,42 @@ function ChampionsTab({player,queueFilter,gameCount}){
                                 <p className="font-display font-semibold">PERFORMANCE TREND</p>
                                 <p className="font-sans text-[#8d9aa7] text-xs">Cumulative winrate with 5-game rolling KDA and CS/min, oldest to newest.</p>
                             </div>
-                            <div className="bg-[#0c1620] p-4 h-56 sm:h-72 lg:h-80 w-full min-w-0">
-                                
+                            <div className="bg-[#0c1620] p-4 h-56 sm:h-72 lg:h-70 w-full min-w-0">
+                                <p className=" font-display text-[#8d9aa7] text-lg">KDA</p>
+                                <div className="flex-1 min-w-0 h-full py-2">
+                                    <ResponsiveContainer width="100%" height="100%">
+                                        <LineChart data={trendStat}>
+                                            <XAxis dataKey="gameNumber"/>
+                                            <YAxis width={15} />
+                                            <Tooltip content={<KdaTooltip />} />
+                                            {overallKda != null && (
+                                            <ReferenceLine y={overallKda} stroke="#8d9aa7" strokeDasharray="6 4" />
+                                            )}
+                                            <Line dataKey="thisGameKda" stroke="none" dot={<WinLossDot/>} />
+                                            <Line type="natural" dataKey="trend_kda" stroke="#d4a853" strokeWidth={2} dot={false}    />
+                                        </LineChart>
+                                    </ResponsiveContainer>
+                                </div>
                             </div>
+                            <div className="bg-[#0c1620] p-4 h-56 sm:h-72 lg:h-70 w-full min-w-0">
+                                <p className=" font-display text-[#8d9aa7] text-lg">CS/MIN</p>
+                                <div className="flex-1 min-w-0 h-full py-2">
+                                    <ResponsiveContainer width="100%" height="100%">
+                                        <LineChart data={trendStat}>
+                                            <XAxis dataKey="gameNumber"/>
+                                            <YAxis width={15}/>
+                                            <Tooltip content={<CsTooltip/>}/>
+                                            <ReferenceLine y={overallCs} stroke="#8d9aa7" strokeDasharray="6 4" />
+                                            <Line dataKey="thisGameCsPerMinute" stroke="none" dot={<WinLossDot/>}/>
+                                            <Line type="natural" dataKey="averageCsPerMinute" stroke="#d4a853" strokeWidth={2} dot={false}/>
+                                        </LineChart>
+                                    </ResponsiveContainer>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="bg-[#0c1620] w-full">
+                             <p>s</p>
                         </div>
 
                         <div className="bg-[#0c1620] w-full">
