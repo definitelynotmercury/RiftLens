@@ -353,3 +353,204 @@ def get_trend(puuid,champ_id):
         conn.close()
     #return jsonify(value)
     return jsonify(list(trends_stat.values()))
+
+@champions_tab_bp.route('/api/champions_tab/matchups/<puuid>/<champ_id>', methods=['GET'])
+def get_match_ups(puuid,champ_id):
+    try:
+        conn = get_conn()
+        cursor = conn.cursor()
+
+        match_ids = get_match_ids(cursor, puuid)
+
+        list_ids = [match['match_id'] for match in match_ids]
+
+        cursor.execute("""
+            SELECT match_id, raw
+            FROM cached_matches
+            WHERE match_id = ANY(%s)
+        """,[list_ids])
+
+        cached = {row['match_id']:row['raw'] for row in cursor.fetchall()}
+
+        matchups = {}
+
+        for match in match_ids:
+
+            match_data = cached[match['match_id']]
+
+            if match_data is None:
+                continue
+
+            me = next((p for p in match_data['info']['participants'] if p['puuid'] == puuid), None)
+
+            if me is None:
+                continue
+
+            if match_data['info']['gameDuration'] < 300:
+                continue
+
+            my_position = me['teamPosition']
+            my_team_code = me['teamId']
+
+            if me['championId'] == int(champ_id):
+
+                enemy = next(p for p in match_data['info']['participants'] if p['teamId'] != my_team_code and p['teamPosition'] == my_position )
+
+                enemy_champion_id = enemy['championId']
+
+                if enemy_champion_id not in matchups:
+                    matchups[enemy_champion_id] = {
+                        "championId": enemy['championId'],
+                        "championName": enemy['championName'],
+                        "wins":0,
+                        "losses":0,
+                        "games":0
+                    }
+
+                matchups[enemy_champion_id]["games"] += 1
+
+                if me["win"]:
+                    matchups[enemy_champion_id]["wins"] +=1
+                else: 
+                    matchups[enemy_champion_id]["losses"] +=1
+
+        for champ in matchups.values():
+            champ["winrate"] = round((matchups[champ['championId']]['wins']/matchups[champ['championId']]['games'])*100)
+        result = sorted(matchups.values(), key= lambda i:i['games'], reverse=True)
+    finally:
+        cursor.close()
+        conn.close()
+    return jsonify(result)
+
+
+@champions_tab_bp.route('/api/champions_tab/items/<puuid>/<champ_id>', methods=['GET'])
+def get_items(puuid,champ_id):
+    try:
+        conn = get_conn()
+        cursor = conn.cursor()
+
+        match_ids = get_match_ids(cursor, puuid)
+
+        list_ids = [match['match_id'] for match in match_ids]
+
+        cursor.execute("""
+            SELECT match_id, raw
+            FROM cached_matches
+            WHERE match_id = ANY(%s)
+        """,[list_ids])
+
+        cached = {row['match_id']:row['raw'] for row in cursor.fetchall()}
+
+        items = {}
+
+        for match in match_ids:
+
+            match_data = cached[match['match_id']]
+
+            if match_data is None:
+                continue
+
+            me = next((p for p in match_data['info']['participants'] if p['puuid'] == puuid), None)
+
+            if me is None:
+                continue
+
+            if match_data['info']['gameDuration'] < 300:
+                continue
+
+            if me['championId'] == int(champ_id):
+
+                for i in range(0,7):
+
+                    str = f"item{i}"
+                    if me[str] != 0:
+                        item_code = me[str]
+                        if item_code not in items:
+                            items[item_code] = {
+                                "itemCode": item_code,
+                                "games":0,
+                                "wins":0
+                            }
+
+                        items[item_code]["games"] += 1
+                        if me['win']:
+                            items[item_code]["wins"] += 1
+                        
+        for item in items.values():
+            item["winrate"] = round((item["wins"] / item["games"]) * 100)
+
+        result = sorted(items.values(), key= lambda i:i['games'], reverse=True)
+    finally:
+            cursor.close()
+            conn.close()
+
+    return jsonify(result)
+
+@champions_tab_bp.route('/api/champions_tab/game_duration/<puuid>/<champ_id>', methods=['GET'])
+def get_game_duration(puuid,champ_id):
+    try:
+        conn = get_conn()
+        cursor = conn.cursor()
+
+        match_ids = get_match_ids(cursor, puuid)
+
+        list_ids = [match['match_id'] for match in match_ids]
+
+        cursor.execute("""
+            SELECT match_id, raw
+            FROM cached_matches
+            WHERE match_id = ANY(%s)
+        """,[list_ids])
+
+        cached = {row['match_id']:row['raw'] for row in cursor.fetchall()}
+
+        game_duration = {}
+        BUCKETS = {
+            "<20m": 20,
+            "20-25m": 25,
+            "25-30m": 30,
+            "30-35m": 35,
+            "35+": 999,  # catch-all cap
+        }
+        for match in match_ids:
+
+            match_data = cached[match['match_id']]
+
+            if match_data is None:
+                continue
+
+            me = next((p for p in match_data['info']['participants'] if p['puuid'] == puuid), None)
+
+            if me is None:
+                continue
+
+            if match_data['info']['gameDuration'] < 300:
+                continue
+
+            if me['championId'] == int(champ_id):
+
+                for game_dur,game_dur_val in BUCKETS.items():
+
+                    if game_dur not in game_duration:
+                        game_duration[game_dur] = {
+                            "gameDuration":game_dur,
+                            "games":0,
+                            "wins":0
+                        }
+
+                    if match_data['info']['gameDuration']/60 < game_dur_val:
+                        game_duration[game_dur]['games'] += 1
+
+                        if me['win']:
+                            game_duration[game_dur]['wins'] += 1
+
+                        break
+
+        for game_dur in game_duration.values():
+            game_dur['winrate'] = round((game_dur['wins']/(game_dur['games'] or 1))*100)
+                    
+    finally:
+                cursor.close()
+                conn.close()
+
+    return jsonify(game_duration)
