@@ -187,11 +187,18 @@ function ChampionsTab({player,queueFilter,gameCount}){
         <div className="min-h-screen w-full">
             <hr className="my-6 border-t border-[#202d3a]" />
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-[0.75fr_3fr] ">
-                    <div className="flex flex-col bg-[#202d3a] rounded border border-[#202d3a] gap-px overflow-hidden">
+                    <div className="flex flex-col bg-[#202d3a] rounded border border-[#202d3a] gap-px self-start overflow-y-auto max-h-64 md:max-h-[calc(100vh-8rem)] md:sticky md:top-4 theme-scrollbar">
                         {championList.map( i => (
                             <Fragment key={i.championId}>
                                 <div className="flex flex-col">
-                                        <div  className=" bg-[#0c1620] p-2 items-center flex gap-2" onClick={()=> handleClick(i.championId)}>
+                                        <div
+                                            className={`p-2 items-center flex gap-2 cursor-pointer border transition-colors ${
+                                                selectedChampionId === i.championId
+                                                ? "bg-[#202d3a] border-[#d4a853]"
+                                                : "bg-[#0c1620] border-transparent hover:bg-[#202d3a]"
+                                            }`}
+                                            onClick={() => handleClick(i.championId)}
+                                        >
                                             <img
                                             src={`https://ddragon.leagueoflegends.com/cdn/${ddVersion}/img/champion/${i.championName}.png`}
                                             alt={`${i.championName}`}
@@ -291,64 +298,68 @@ function ChampionsTab({player,queueFilter,gameCount}){
                         </div>
 
                         <div className=" w-full grid grid-cols-1 md:grid-cols-2 gap-3">
-                             <div className="bg-[#202d3a] w-full flex flex-col rounded border border-[#202d3a] gap-px">
-                                <div className="bg-[#0c1620] p-4">
+                            <div className="bg-[#202d3a] w-full flex flex-col rounded border border-[#202d3a] gap-px h-164 overflow-hidden">
+                                <div className="bg-[#0c1620] p-4 shrink-0">
                                     <p className="font-display font-semibold text-lg">MATCHUPS</p>
                                     <p className="font-display text-sm text-[#8d9aa7]">Your results against each lane opponent on this champion.</p>
                                 </div>
-                                {matchupStat.map(i => (
-                                    <Fragment>
-                                        <div key={i.championId} className="bg-[#0c1620] p-2 flex justify-between">
-                                            <div className="flex gap-2 items-center">
-                                                <img
-                                                src={`https://ddragon.leagueoflegends.com/cdn/${ddVersion}/img/champion/${i.championName}.png`}
-                                                alt={`${i.championName}`}
-                                                className="w-8 h-8 shrink-0"
-                                                />
-                                                <p className="font-display">{i.championName}</p>
-                                            </div>
-                                            <div className="flex gap-2 items-center">
-                                                <p className="w-10 text-left font-display text-[#8d9aa7]">{i.wins}-{i.losses}</p>
-                                                <div className="h-1.5 w-20 rounded-full overflow-hidden bg-[#a94048]">
-                                                    <div
-                                                        className="h-full bg-[#37aae3]"
-                                                        style={{ width: `${i.winrate}%` }}
+                                <div className="flex-1 min-h-0 overflow-y-auto theme-scrollbar bg-[#0c1620]">
+                                    {matchupStat.map(i => (
+                                        <Fragment>
+                                            <div key={i.championId} className="bg-[#0c1620] p-2 flex justify-between">
+                                                <div className="flex gap-2 items-center">
+                                                    <img
+                                                    src={`https://ddragon.leagueoflegends.com/cdn/${ddVersion}/img/champion/${i.championName}.png`}
+                                                    alt={`${i.championName}`}
+                                                    className="w-8 h-8 shrink-0"
                                                     />
+                                                    <p className="font-display">{i.championName}</p>
                                                 </div>
-                                                <p className="w-12 text-right tabular-nums">{i.winrate}%</p>
+                                                <div className="flex gap-2 items-center">
+                                                    <p className="w-10 text-left font-display text-[#8d9aa7]">{i.wins}-{i.losses}</p>
+                                                    <div className="h-1.5 w-20 rounded-full overflow-hidden bg-[#a94048]">
+                                                        <div
+                                                            className="h-full bg-[#37aae3]"
+                                                            style={{ width: `${i.winrate}%` }}
+                                                        />
+                                                    </div>
+                                                    <p className="w-12 text-right tabular-nums">{i.winrate}%</p>
+                                                </div>
                                             </div>
-                                        </div>
-                                    </Fragment>
-                                ))}
+                                        </Fragment>
+                                    ))}
+                                </div>
                              </div>
 
-                             <div className="bg-[#202d3a] w-full flex flex-col rounded border border-[#202d3a] gap-px">
-                                <div className="bg-[#0c1620] p-4">
+                             <div className="bg-[#202d3a] w-full flex flex-col rounded border border-[#202d3a] gap-px h-164 overflow-hidden">
+                                <div className="bg-[#0c1620] p-4 shrink-0">
                                     <p className="font-display font-semibold text-lg">ITEM PERFORMANCE</p>
                                     <p className="font-display text-sm text-[#8d9aa7]">Winrate in games where each completed item was built.</p>
                                 </div>
-                                {itemsStat.map(i=>(
-                                    <Fragment>
-                                        <div key={i.itemCode} className="bg-[#0c1620] p-2 flex justify-between">
-                                            <div className="flex gap-2 items-center">
-                                                <img
-                                                src={`https://ddragon.leagueoflegends.com/cdn/${ddVersion}/img/item/${i.itemCode}.png`}
-                                                alt={`${i.itemCode}`}
-                                                className="w-8 h-8 shrink-0"
-                                                />
-                                                <p className="font-display">{i.itemName}</p>
-                                            </div>
-                                            <div className="flex gap-2 items-center shrink-0">
-                                                <p className="w-10 text-left font-display text-[#8d9aa7]">{i.games}G</p>
-                                                <div className="h-1.5 w-20 shrink-0 rounded-full overflow-hidden bg-[#a94048]">
-                                                    <div className="h-full bg-[#37aae3]" style={{ width: `${i.winrate}%` }} />
+                                <div className="flex-1 min-h-0 overflow-y-auto theme-scrollbar bg-[#0c1620]">
+                                    {itemsStat.map(i=>(
+                                        <Fragment>
+                                            <div key={i.itemCode} className="bg-[#0c1620] p-2 flex justify-between">
+                                                <div className="flex gap-2 items-center">
+                                                    <img
+                                                    src={`https://ddragon.leagueoflegends.com/cdn/${ddVersion}/img/item/${i.itemCode}.png`}
+                                                    alt={`${i.itemCode}`}
+                                                    className="w-8 h-8 shrink-0"
+                                                    />
+                                                    <p className="font-display">{i.itemName}</p>
                                                 </div>
-                                                <p className="w-12 text-right tabular-nums">{i.winrate}%</p>
+                                                <div className="flex gap-2 items-center shrink-0">
+                                                    <p className="w-10 text-left font-display text-[#8d9aa7]">{i.games}G</p>
+                                                    <div className="h-1.5 w-20 shrink-0 rounded-full overflow-hidden bg-[#a94048]">
+                                                        <div className="h-full bg-[#37aae3]" style={{ width: `${i.winrate}%` }} />
+                                                    </div>
+                                                    <p className="w-12 text-right tabular-nums">{i.winrate}%</p>
+                                                </div>
+                                                
                                             </div>
-                                            
-                                        </div>
-                                    </Fragment>
-                                ))}
+                                        </Fragment>
+                                    ))}
+                                </div>
                              </div>
                         </div>
 

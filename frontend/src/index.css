@@ -4,3 +4,22 @@
   --font-display: "Barlow Condensed", sans-serif;
   --font-sans: "Barlow", sans-serif;
 }
+
+.theme-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #4b5a6a #0c1620;
+}
+
+.theme-scrollbar::-webkit-scrollbar {
+  width: 8px;
+}
+.theme-scrollbar::-webkit-scrollbar-track {
+  background: #0c1620;
+}
+.theme-scrollbar::-webkit-scrollbar-thumb {
+  background: #4b5a6a;
+  border-radius: 4px;
+}
+.theme-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #d4a853;
+}
