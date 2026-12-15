@@ -256,6 +256,7 @@ function OverviewTab({player,queueFilter,gameCount}){
                                 <Tooltip
                                     contentStyle={{ background: "#0c1620", border: "1px solid #202d3a" }}
                                     labelStyle={{ color: "#8d9aa7" }}
+                                    cursor={false}
                                 />
 
                                 <Bar

@@ -1,11 +1,13 @@
 from flask import Blueprint, jsonify, request
 from dotenv import load_dotenv
 import os
+import requests
 import psycopg2
 from statistics import mean
 from psycopg2.extras import RealDictCursor
 from statistics import mean
 from datetime import datetime, timezone
+from functools import lru_cache
 
 
 champions_tab_bp = Blueprint('champions_tab',__name__)
@@ -47,6 +49,24 @@ def get_match_ids(cursor,puuid):
 
     return cursor.fetchall()
 
+
+@lru_cache(maxsize=1)
+def get_latest_version():
+    res = requests.get("https://ddragon.leagueoflegends.com/api/versions.json", timeout=10)
+    return res.json()[0]
+
+@lru_cache(maxsize=4)
+def get_item_data(version):
+    url = f"https://ddragon.leagueoflegends.com/cdn/{version}/data/en_US/item.json"
+    res = requests.get(url, timeout=10)
+    return {int(k): v for k, v in res.json()["data"].items()}
+
+def is_completed_item(info):
+    if info.get("gold", {}).get("total", 0) < 800:
+        return False
+    if "Boots" in info.get("tags", []):
+        return True
+    return not info.get("into")
 
 
 @champions_tab_bp.route('/api/champions_tab/champions/<puuid>',methods=['GET'])
@@ -457,27 +477,32 @@ def get_items(puuid,champ_id):
 
             if match_data['info']['gameDuration'] < 300:
                 continue
-
+            
             if me['championId'] == int(champ_id):
+                owned = {me[f"item{slot}"] for slot in range(6) if me.get(f"item{slot}")}
 
-                for i in range(0,7):
+                for item_code in owned:
+                    if item_code not in items:
+                        items[item_code] = {
+                        "itemCode": item_code,
+                        "games":0,
+                        "wins":0
+                        }
+                    
+                    items[item_code]["games"] += 1
+                    if me['win']:
+                        items[item_code]["wins"] += 1
 
-                    str = f"item{i}"
-                    if me[str] != 0:
-                        item_code = me[str]
-                        if item_code not in items:
-                            items[item_code] = {
-                                "itemCode": item_code,
-                                "games":0,
-                                "wins":0
-                            }
+        MIN_ITEM_GAMES = 3
+        item_data = get_item_data(get_latest_version())
+        items = {code: v for code, v in items.items() if 
+                v["games"] >= MIN_ITEM_GAMES and
+                is_completed_item(item_data.get(code, {}))
+                }
 
-                        items[item_code]["games"] += 1
-                        if me['win']:
-                            items[item_code]["wins"] += 1
-                        
         for item in items.values():
             item["winrate"] = round((item["wins"] / item["games"]) * 100)
+            item["itemName"] = item_data.get(item["itemCode"], {}).get("name", f"Item {item['itemCode']}")
 
         result = sorted(items.values(), key= lambda i:i['games'], reverse=True)
     finally:
@@ -553,4 +578,4 @@ def get_game_duration(puuid,champ_id):
                 cursor.close()
                 conn.close()
 
-    return jsonify(game_duration)
+    return jsonify(list(game_duration.values()))

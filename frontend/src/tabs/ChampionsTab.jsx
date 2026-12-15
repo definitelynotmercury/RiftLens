@@ -1,6 +1,6 @@
 import { useState, useEffect,Fragment } from "react"
 import {
-  ResponsiveContainer, LineChart, Line,
+  ResponsiveContainer, LineChart, Line, BarChart, Bar,
   XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine,
 } from "recharts";
 
@@ -10,6 +10,9 @@ function ChampionsTab({player,queueFilter,gameCount}){
     const [championList, setChampionList] = useState([])
     const [summaryStat,setSummaryStat]= useState([])
     const [trendStat,setTrendStat]= useState([])
+    const [matchupStat, setMatchupStat] = useState([])
+    const [itemsStat, setItemsStat] = useState([])
+    const [gameDurationStat, setGameDurationStat] = useState([])
     const [selectedChampionId, setSelectedChampionId] = useState()
     const overallKda = trendStat[0]?.overallKda;
     const overallCs = trendStat[0]?.overallCsPerMinute;
@@ -77,6 +80,20 @@ function ChampionsTab({player,queueFilter,gameCount}){
     );
     };
 
+    const GameDurationToolTip = ({active,payload}) =>{
+        if (!active || !payload?.length) return null;
+        const g = payload[0].payload;
+
+        return(
+            <div className="bg-[#0c1620] border border-[#202d3a] rounded py-2 px-3 text-sm w-50">
+                <div className="flex flex-col gap-2">
+                    <p className="font-display">{g.gameDuration}</p>
+                    <p className="font-display">{g.winrate}% WR • {g.games} games</p>
+                </div>
+            </div>
+        )
+    }
+
     const handleClick = (championId) => {
         setSelectedChampionId(championId)
     }
@@ -90,13 +107,21 @@ function ChampionsTab({player,queueFilter,gameCount}){
         loadVersion()
     },[])
 
-
     useEffect(()=>{
         async function loadChampionList(){
             const res = await fetch(`${BASEURL}/api/champions_tab/champions/${player.puuid}?queueFilter=${queueFilter}&gameCount=${gameCount}`)
             const data = await res.json()
             setChampionList(data)
             setSelectedChampionId(data[0]?.championId)
+        }
+        loadChampionList()
+    },[])
+
+    useEffect(()=>{
+        async function loadChampionList(){
+            const res = await fetch(`${BASEURL}/api/champions_tab/champions/${player.puuid}?queueFilter=${queueFilter}&gameCount=${gameCount}`)
+            const data = await res.json()
+            setChampionList(data)
         }
         loadChampionList()
     },[player.puuid, queueFilter, gameCount])
@@ -119,10 +144,42 @@ function ChampionsTab({player,queueFilter,gameCount}){
             const res = await fetch(`${BASEURL}/api/champions_tab/trend/${player.puuid}/${selectedChampionId}?queueFilter=${queueFilter}&gameCount=${gameCount}`)
             const data = await res.json()
             setTrendStat(data)
-            console.log(data)
         }
         loadTrendStat()
     },[player.puuid,selectedChampionId,queueFilter,gameCount])
+
+    useEffect(()=>{
+        if (!selectedChampionId) return
+
+        async function loadMatchupStat(){
+            const res = await fetch(`${BASEURL}/api/champions_tab/matchups/${player.puuid}/${selectedChampionId}?queueFilter=${queueFilter}&gameCount=${gameCount}`)
+            const data = await res.json()
+            setMatchupStat(data)
+        }
+        loadMatchupStat()
+    },[player.puuid, selectedChampionId,queueFilter,gameCount])
+
+    useEffect(()=>{
+        if (!selectedChampionId) return
+
+        async function loadItemsStat(){
+            const res = await fetch(`${BASEURL}/api/champions_tab/items/${player.puuid}/${selectedChampionId}?queueFilter=${queueFilter}&gameCount=${gameCount}`)
+            const data = await res.json()
+            setItemsStat(data)
+        }
+        loadItemsStat()
+    },[player.puuid, selectedChampionId,queueFilter,gameCount])
+
+    useEffect(()=>{
+        if (!selectedChampionId) return
+
+        async function loadGameDurationStat(){
+            const res = await fetch(`${BASEURL}/api/champions_tab/game_duration/${player.puuid}/${selectedChampionId}?queueFilter=${queueFilter}&gameCount=${gameCount}`)
+            const data = await res.json()
+            setGameDurationStat(data)
+        }
+        loadGameDurationStat()
+    },[player.puuid, selectedChampionId,queueFilter,gameCount])
 
 
 
@@ -196,8 +253,8 @@ function ChampionsTab({player,queueFilter,gameCount}){
 
                         <div className="flex flex-col bg-[#202d3a] rounded border border-[#202d3a] gap-px">
                             <div className="bg-[#0c1620] p-4">
-                                <p className="font-display font-semibold">PERFORMANCE TREND</p>
-                                <p className="font-sans text-[#8d9aa7] text-xs">Cumulative winrate with 5-game rolling KDA and CS/min, oldest to newest.</p>
+                                <p className="font-display font-semibold text-xl">PERFORMANCE TREND</p>
+                                <p className="font-sans text-[#8d9aa7] text-sm">Cumulative winrate with 5-game rolling KDA and CS/min, oldest to newest.</p>
                             </div>
                             <div className="bg-[#0c1620] p-4 h-56 sm:h-72 lg:h-70 w-full min-w-0">
                                 <p className=" font-display text-[#8d9aa7] text-lg">KDA</p>
@@ -233,12 +290,86 @@ function ChampionsTab({player,queueFilter,gameCount}){
                             </div>
                         </div>
 
-                        <div className="bg-[#0c1620] w-full">
-                             <p>s</p>
+                        <div className=" w-full grid grid-cols-1 md:grid-cols-2 gap-3">
+                             <div className="bg-[#202d3a] w-full flex flex-col rounded border border-[#202d3a] gap-px">
+                                <div className="bg-[#0c1620] p-4">
+                                    <p className="font-display font-semibold text-lg">MATCHUPS</p>
+                                    <p className="font-display text-sm text-[#8d9aa7]">Your results against each lane opponent on this champion.</p>
+                                </div>
+                                {matchupStat.map(i => (
+                                    <Fragment>
+                                        <div key={i.championId} className="bg-[#0c1620] p-2 flex justify-between">
+                                            <div className="flex gap-2 items-center">
+                                                <img
+                                                src={`https://ddragon.leagueoflegends.com/cdn/${ddVersion}/img/champion/${i.championName}.png`}
+                                                alt={`${i.championName}`}
+                                                className="w-8 h-8 shrink-0"
+                                                />
+                                                <p className="font-display">{i.championName}</p>
+                                            </div>
+                                            <div className="flex gap-2 items-center">
+                                                <p className="w-10 text-left font-display text-[#8d9aa7]">{i.wins}-{i.losses}</p>
+                                                <div className="h-1.5 w-20 rounded-full overflow-hidden bg-[#a94048]">
+                                                    <div
+                                                        className="h-full bg-[#37aae3]"
+                                                        style={{ width: `${i.winrate}%` }}
+                                                    />
+                                                </div>
+                                                <p className="w-12 text-right tabular-nums">{i.winrate}%</p>
+                                            </div>
+                                        </div>
+                                    </Fragment>
+                                ))}
+                             </div>
+
+                             <div className="bg-[#202d3a] w-full flex flex-col rounded border border-[#202d3a] gap-px">
+                                <div className="bg-[#0c1620] p-4">
+                                    <p className="font-display font-semibold text-lg">ITEM PERFORMANCE</p>
+                                    <p className="font-display text-sm text-[#8d9aa7]">Winrate in games where each completed item was built.</p>
+                                </div>
+                                {itemsStat.map(i=>(
+                                    <Fragment>
+                                        <div key={i.itemCode} className="bg-[#0c1620] p-2 flex justify-between">
+                                            <div className="flex gap-2 items-center">
+                                                <img
+                                                src={`https://ddragon.leagueoflegends.com/cdn/${ddVersion}/img/item/${i.itemCode}.png`}
+                                                alt={`${i.itemCode}`}
+                                                className="w-8 h-8 shrink-0"
+                                                />
+                                                <p className="font-display">{i.itemName}</p>
+                                            </div>
+                                            <div className="flex gap-2 items-center shrink-0">
+                                                <p className="w-10 text-left font-display text-[#8d9aa7]">{i.games}G</p>
+                                                <div className="h-1.5 w-20 shrink-0 rounded-full overflow-hidden bg-[#a94048]">
+                                                    <div className="h-full bg-[#37aae3]" style={{ width: `${i.winrate}%` }} />
+                                                </div>
+                                                <p className="w-12 text-right tabular-nums">{i.winrate}%</p>
+                                            </div>
+                                            
+                                        </div>
+                                    </Fragment>
+                                ))}
+                             </div>
                         </div>
 
-                        <div className="bg-[#0c1620] w-full">
-                             <p>s</p>
+                        <div className=" w-full grid grid-cols-1 gap-3">
+                            <div className="bg-[#202d3a] w-full flex flex-col rounded border border-[#202d3a] gap-px">
+                                <div className="bg-[#0c1620] p-4">
+                                    <p className="font-display font-semibold text-lg">GAME DURATION</p>
+                                    <p className="font-display text-sm text-[#8d9aa7]">Winrate by game length — where this champion's power curve pays off for you.</p>
+                                </div>
+                                <div className="bg-[#0c1620] p-4 h-72">
+                                    <ResponsiveContainer width="100%" height="100%">
+                                        <BarChart data={gameDurationStat}>
+                                            <CartesianGrid vertical={false} stroke="#202d3a"/>
+                                            <XAxis dataKey="gameDuration"/>
+                                            <YAxis domain={[0,100]} width={45} tickFormatter={(value) => `${value}%`}/>
+                                            <Tooltip content={<GameDurationToolTip/>} cursor={false}/>
+                                            <Bar dataKey="winrate" fill="#4b5a6a" radius={[2, 2, 0, 0]} barSize={128}/>
+                                        </BarChart>
+                                    </ResponsiveContainer>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
