@@ -187,7 +187,7 @@ function ChampionsTab({player,queueFilter,gameCount}){
         <div className="min-h-screen w-full">
             <hr className="my-6 border-t border-[#202d3a]" />
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-[0.75fr_3fr] ">
-                    <div className="flex flex-col bg-[#202d3a] rounded border border-[#202d3a] gap-px self-start overflow-y-auto max-h-64 md:max-h-[calc(100vh-8rem)] md:sticky md:top-4 theme-scrollbar">
+                    <div className="flex flex-col bg-[#202d3a] rounded border border-[#202d3a] gap-px overflow-hidden">
                         {championList.map( i => (
                             <Fragment key={i.championId}>
                                 <div className="flex flex-col">
@@ -218,8 +218,9 @@ function ChampionsTab({player,queueFilter,gameCount}){
                                 </div>
                             </Fragment>
                         ))}
+                        <div className="flex-1 bg-[#0c1620]" />
                     </div>
-                    <div className="flex flex-col gap-3">
+                    <div className="flex flex-col gap-4">
                         <div className="bg-[#0c1620] w-full items-center p-3 flex rounded border border-[#202d3a]">
                             <div className="flex flex-col md:flex-row gap-4">
                                 <div className="flex flex-row gap-4 items-center">
@@ -297,7 +298,7 @@ function ChampionsTab({player,queueFilter,gameCount}){
                             </div>
                         </div>
 
-                        <div className=" w-full grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div className=" w-full grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div className="bg-[#202d3a] w-full flex flex-col rounded border border-[#202d3a] gap-px h-164 overflow-hidden">
                                 <div className="bg-[#0c1620] p-4 shrink-0">
                                     <p className="font-display font-semibold text-lg">MATCHUPS</p>
