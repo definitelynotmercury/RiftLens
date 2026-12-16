@@ -162,14 +162,14 @@ def get_summary(puuid,champ_id):
                 "20-25m":0,
                 "25-30m":0,
                 "30-35m":0,
-                "35+":0
+                "35m+":0
             },
             "lossesByGameDuration": {
                 "<20m":0,
                 "20-25m":0,
                 "25-30m":0,
                 "30-35m":0,
-                "35+":0
+                "35m+":0
             }
         }
         count = 0
@@ -218,7 +218,7 @@ def get_summary(puuid,champ_id):
 
                 elif me["win"] and (match_data["info"]["gameDuration"]/60) > 35:
 
-                    summary_stats["winsByGameDuration"]["35+"] += 1
+                    summary_stats["winsByGameDuration"]["35m+"] += 1
                 else:
                     if me["win"] == False and (match_data["info"]["gameDuration"]/60) <20:
                     
@@ -238,7 +238,7 @@ def get_summary(puuid,champ_id):
                     
                     elif me["win"] == False and (match_data["info"]["gameDuration"]/60) > 35:
                     
-                        summary_stats["lossesByGameDuration"]["35+"] += 1
+                        summary_stats["lossesByGameDuration"]["35m+"] += 1
 
         summary_stats["csPerMinute"] = round(summary_stats["total_cs_per_minute"] / summary_stats["games"], 1) if summary_stats["games"] else 0
         summary_stats["winrate"] = round(summary_stats["wins"]/summary_stats["games"]*100)
@@ -535,7 +535,7 @@ def get_game_duration(puuid,champ_id):
             "20-25m": 25,
             "25-30m": 30,
             "30-35m": 35,
-            "35+": 999,  # catch-all cap
+            "35m+": 999,  # catch-all cap
         }
         for match in match_ids:
 

@@ -4,6 +4,39 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine,
 } from "recharts";
 
+const MIN_GAMES = 3
+
+const NotEnoughGames = () => (
+  <div className="flex h-full min-h-32 items-center justify-center p-4 text-center">
+    <p className="font-sans text-sm text-[#8d9aa7]">
+      Play at least three games on this champion to see a trend.
+    </p>
+  </div>
+)
+
+const NoDataAvailable = () => (
+  <div className="flex h-full min-h-32 items-center justify-center p-4 text-center">
+    <p className="font-sans text-sm text-[#8d9aa7]">
+      No Data is Available.
+    </p>
+  </div>
+)
+
+const getWinrateColor = (wr) => {
+  if (wr >= 60) return "text-[#37aae3]";   //blue
+  if (wr >= 50) return "text-[#9CA3AF]";   // neutral
+  if (wr >= 45) return "text-[#fbbf24]";   // amber
+  return "text-[#a94048]";                 // below that (default gray)
+};
+
+const getKdaColor = (kda) => {
+  const value = Number(kda);
+  if (value >= 3) return "text-[#37aae3]";   // great (blue)
+  if (value >= 1.5) return "text-[#9CA3AF]"; // decent (grey)
+  if (value >= 0) return "text-[#a94048]"; // decent (red)
+  return "text-[#8d9aa7]";                   // below that (default gray)
+};
+
 function ChampionsTab({player,queueFilter,gameCount}){
     const BASEURL = "http://127.0.0.1:5000"
     const [ddVersion,setDdVersion] = useState('')
@@ -16,6 +49,8 @@ function ChampionsTab({player,queueFilter,gameCount}){
     const [selectedChampionId, setSelectedChampionId] = useState()
     const overallKda = trendStat[0]?.overallKda;
     const overallCs = trendStat[0]?.overallCsPerMinute;
+    const selectedGames = championList.find(c => c.championId === selectedChampionId)?.games
+    const notEnoughGames = selectedGames != null && selectedGames < MIN_GAMES
 
     const WinLossDot = ({ cx, cy, payload }) => {
         if (cx == null || cy == null) return null;
@@ -88,7 +123,7 @@ function ChampionsTab({player,queueFilter,gameCount}){
             <div className="bg-[#0c1620] border border-[#202d3a] rounded py-2 px-3 text-sm w-50">
                 <div className="flex flex-col gap-2">
                     <p className="font-display">{g.gameDuration}</p>
-                    <p className="font-display">{g.winrate}% WR • {g.games} games</p>
+                    <p className="font-display ">{g.winrate}% WR • {g.games} games</p>
                 </div>
             </div>
         )
@@ -210,11 +245,11 @@ function ChampionsTab({player,queueFilter,gameCount}){
                                             <div className="flex flex-row gap-1">
                                                 <p className="font-sans text-xs text-[#8d9aa7]">{i.games}G</p>
                                                 <p className="font-sans text-xs text-[#8d9aa7]">●</p>
-                                                <p className="font-sans text-xs text-[#8d9aa7]">{i.winrate}%</p>
+                                                <p className={`font-sans text-xs text-[#8d9aa7] ${getWinrateColor(i.winrate)}`}>{i.winrate}%</p>
                                             </div>
                                         </div>
                                     </div>
-
+                                            
                                 </div>
                             </Fragment>
                         ))}
@@ -239,11 +274,11 @@ function ChampionsTab({player,queueFilter,gameCount}){
                                     </div>
                                     <div className="flex flex-col gap-1">
                                         <p className="font-sans text-[#8d9aa7]">WINRATE</p>
-                                        <p className="font-display text-2xl">{summaryStat.winrate}%</p>
+                                        <p className={`font-display text-2xl ${getWinrateColor(summaryStat.winrate)}`}>{summaryStat.winrate}%</p>
                                     </div>
                                     <div className="flex flex-col gap-1">
                                         <p className="font-sans text-[#8d9aa7]">KDA</p>
-                                        <p className="font-display text-2xl">{summaryStat.kda}</p>
+                                        <p className={`font-display text-2xl ${getKdaColor(summaryStat.kda)}`}>{summaryStat.kda}</p>
                                         <p className="font-sans text-sm text-[#8d9aa7]">{summaryStat.kills}/ {summaryStat.deaths}/{summaryStat.assists}</p>
                                     </div>
                                     <div className="flex flex-col gap-1">
@@ -267,33 +302,41 @@ function ChampionsTab({player,queueFilter,gameCount}){
                             <div className="bg-[#0c1620] p-4 h-56 sm:h-72 lg:h-70 w-full min-w-0">
                                 <p className=" font-display text-[#8d9aa7] text-lg">KDA</p>
                                 <div className="flex-1 min-w-0 h-full py-2">
-                                    <ResponsiveContainer width="100%" height="100%">
-                                        <LineChart data={trendStat}>
-                                            <XAxis dataKey="gameNumber"/>
-                                            <YAxis width={15} />
-                                            <Tooltip content={<KdaTooltip />} />
-                                            {overallKda != null && (
-                                            <ReferenceLine y={overallKda} stroke="#8d9aa7" strokeDasharray="6 4" />
-                                            )}
-                                            <Line dataKey="thisGameKda" stroke="none" dot={<WinLossDot/>} />
-                                            <Line type="natural" dataKey="trend_kda" stroke="#d4a853" strokeWidth={2} dot={false}    />
-                                        </LineChart>
-                                    </ResponsiveContainer>
+                                    {notEnoughGames ? (
+                                        <NotEnoughGames/>
+                                    ) : (
+                                        <ResponsiveContainer width="100%" height="100%">
+                                            <LineChart data={trendStat}>
+                                                <XAxis dataKey="gameNumber"/>
+                                                <YAxis width={15} />
+                                                <Tooltip content={<KdaTooltip />} />
+                                                {overallKda != null && (
+                                                <ReferenceLine y={overallKda} stroke="#8d9aa7" strokeDasharray="6 4" />
+                                                )}
+                                                <Line dataKey="thisGameKda" stroke="none" dot={<WinLossDot/>} />
+                                                <Line type="natural" dataKey="trend_kda" stroke="#d4a853" strokeWidth={2} dot={false}    />
+                                            </LineChart>
+                                        </ResponsiveContainer>
+                                    )}
                                 </div>
                             </div>
                             <div className="bg-[#0c1620] p-4 h-56 sm:h-72 lg:h-70 w-full min-w-0">
                                 <p className=" font-display text-[#8d9aa7] text-lg">CS/MIN</p>
                                 <div className="flex-1 min-w-0 h-full py-2">
-                                    <ResponsiveContainer width="100%" height="100%">
-                                        <LineChart data={trendStat}>
-                                            <XAxis dataKey="gameNumber"/>
-                                            <YAxis width={15}/>
-                                            <Tooltip content={<CsTooltip/>}/>
-                                            <ReferenceLine y={overallCs} stroke="#8d9aa7" strokeDasharray="6 4" />
-                                            <Line dataKey="thisGameCsPerMinute" stroke="none" dot={<WinLossDot/>}/>
-                                            <Line type="natural" dataKey="averageCsPerMinute" stroke="#d4a853" strokeWidth={2} dot={false}/>
-                                        </LineChart>
-                                    </ResponsiveContainer>
+                                    {notEnoughGames ? (
+                                        <NotEnoughGames/>
+                                    ) : (
+                                        <ResponsiveContainer width="100%" height="100%">
+                                            <LineChart data={trendStat}>
+                                                <XAxis dataKey="gameNumber"/>
+                                                <YAxis width={15}/>
+                                                <Tooltip content={<CsTooltip/>}/>
+                                                <ReferenceLine y={overallCs} stroke="#8d9aa7" strokeDasharray="6 4" />
+                                                <Line dataKey="thisGameCsPerMinute" stroke="none" dot={<WinLossDot/>}/>
+                                                <Line type="natural" dataKey="averageCsPerMinute" stroke="#d4a853" strokeWidth={2} dot={false}/>
+                                            </LineChart>
+                                        </ResponsiveContainer>
+                                    )}
                                 </div>
                             </div>
                         </div>
@@ -305,7 +348,12 @@ function ChampionsTab({player,queueFilter,gameCount}){
                                     <p className="font-display text-sm text-[#8d9aa7]">Your results against each lane opponent on this champion.</p>
                                 </div>
                                 <div className="flex-1 min-h-0 overflow-y-auto theme-scrollbar bg-[#0c1620]">
-                                    {matchupStat.map(i => (
+                                    {notEnoughGames ? (
+                                        <NotEnoughGames/>
+                                    ) : matchupStat.length === 0 ? (
+                                        <NoDataAvailable/>
+                                    ) : (
+                                        matchupStat.map(i => (
                                         <Fragment>
                                             <div key={i.championId} className="bg-[#0c1620] p-2 flex justify-between">
                                                 <div className="flex gap-2 items-center">
@@ -324,11 +372,12 @@ function ChampionsTab({player,queueFilter,gameCount}){
                                                             style={{ width: `${i.winrate}%` }}
                                                         />
                                                     </div>
-                                                    <p className="w-12 text-right tabular-nums">{i.winrate}%</p>
+                                                    <p className={`w-12 text-right tabular-nums ${getWinrateColor(i.winrate)}`}>{i.winrate}%</p>
                                                 </div>
                                             </div>
                                         </Fragment>
-                                    ))}
+                                    ))
+                                    )}
                                 </div>
                              </div>
 
@@ -338,7 +387,12 @@ function ChampionsTab({player,queueFilter,gameCount}){
                                     <p className="font-display text-sm text-[#8d9aa7]">Winrate in games where each completed item was built.</p>
                                 </div>
                                 <div className="flex-1 min-h-0 overflow-y-auto theme-scrollbar bg-[#0c1620]">
-                                    {itemsStat.map(i=>(
+                                    { notEnoughGames ? (
+                                        <NotEnoughGames/>
+                                    ) : itemsStat.length === 0 ? (
+                                        <NoDataAvailable/>
+                                    ) : (
+                                        itemsStat.map(i=>(
                                         <Fragment>
                                             <div key={i.itemCode} className="bg-[#0c1620] p-2 flex justify-between">
                                                 <div className="flex gap-2 items-center">
@@ -354,12 +408,13 @@ function ChampionsTab({player,queueFilter,gameCount}){
                                                     <div className="h-1.5 w-20 shrink-0 rounded-full overflow-hidden bg-[#a94048]">
                                                         <div className="h-full bg-[#37aae3]" style={{ width: `${i.winrate}%` }} />
                                                     </div>
-                                                    <p className="w-12 text-right tabular-nums">{i.winrate}%</p>
+                                                    <p className={`w-12 text-right tabular-nums ${getWinrateColor(i.winrate)}`}>{i.winrate}%</p>
                                                 </div>
                                                 
                                             </div>
                                         </Fragment>
-                                    ))}
+                                    ))
+                                    )}
                                 </div>
                              </div>
                         </div>
@@ -371,15 +426,19 @@ function ChampionsTab({player,queueFilter,gameCount}){
                                     <p className="font-display text-sm text-[#8d9aa7]">Winrate by game length — where this champion's power curve pays off for you.</p>
                                 </div>
                                 <div className="bg-[#0c1620] p-4 h-72">
-                                    <ResponsiveContainer width="100%" height="100%">
-                                        <BarChart data={gameDurationStat}>
-                                            <CartesianGrid vertical={false} stroke="#202d3a"/>
-                                            <XAxis dataKey="gameDuration"/>
-                                            <YAxis domain={[0,100]} width={45} tickFormatter={(value) => `${value}%`}/>
-                                            <Tooltip content={<GameDurationToolTip/>} cursor={false}/>
-                                            <Bar dataKey="winrate" fill="#4b5a6a" radius={[2, 2, 0, 0]} barSize={128}/>
-                                        </BarChart>
-                                    </ResponsiveContainer>
+                                    {notEnoughGames ? (
+                                        <NotEnoughGames/>
+                                    ) : (
+                                        <ResponsiveContainer width="100%" height="100%">
+                                            <BarChart data={gameDurationStat}>
+                                                <CartesianGrid vertical={false} stroke="#202d3a"/>
+                                                <XAxis dataKey="gameDuration"/>
+                                                <YAxis domain={[0,100]} width={45} tickFormatter={(value) => `${value}%`}/>
+                                                <Tooltip content={<GameDurationToolTip/>} cursor={false}/>
+                                                <Bar dataKey="winrate" fill="#4b5a6a" radius={[2, 2, 0, 0]} barSize={128}/>
+                                            </BarChart>
+                                        </ResponsiveContainer>
+                                    )}
                                 </div>
                             </div>
                         </div>

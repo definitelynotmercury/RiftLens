@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react"
-import { Search } from 'lucide-react'
+import { Search ,RefreshCw} from 'lucide-react'
 import { useParams, useSearchParams, useNavigate } from "react-router-dom"
 import OverviewTab from './tabs/OverviewTab'
 import ChampionsTab from "./tabs/ChampionsTab"
@@ -52,6 +52,7 @@ function PlayerProfile(){
     const [queueFilter, setQueueFilter] = useState("all");
     const TABS = ["OVERVIEW", "CHAMPIONS", "BEHAVIOR", "MATCH HISTORY"];
     const [activeTab, setActiveTab] = useState("OVERVIEW");
+    const [updating, setUpdating] = useState(false)
 
     const handleSearch = () => {
         setErrorMessage("")
@@ -66,6 +67,34 @@ function PlayerProfile(){
         }
 
         navigate(`/player/${selectedRegion}/${encodeURIComponent(name)}/${encodeURIComponent(tag)}`)
+    }
+
+    const handleUpdate = async () => {
+        setUpdating(true)
+        setLoading(true)
+        setErrorMessage("")
+
+        try {
+            const lookup = await fetch(`${BASEURL}/api/lookup_player`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ selectedRegion: region, gameName, tagline, gameLimit: Number(games) })
+            })
+
+            if (!lookup.ok) throw new Error("Lookup failed")
+
+            const res = await fetch(`${BASEURL}/api/player/${region}/${encodeURIComponent(gameName)}/${encodeURIComponent(tagline)}?games=${games}`)
+            if (!res.ok) throw new Error("Fetch failed")
+
+            setPlayer(await res.json())
+        } catch (err) {
+            console.error(err)
+            setErrorMessage("Update failed, try again")
+            
+        } finally {
+            setUpdating(false)
+            setLoading(false)
+        }
     }
 
     useEffect(()=>{
@@ -168,11 +197,11 @@ function PlayerProfile(){
                 <div className="gap-3 py-4 flex flex-col md:h-30 md:flex-row md:items-center md:justify-between">
                     <div className="flex flex-row gap-3">
                         {ddVersion && (
-                            <div className="relative h-20 w-20 shrink-0 mb-2">
+                            <div className="relative h-28 w-28 shrink-0 mb-2">
                                 <img
                                     src={`https://ddragon.leagueoflegends.com/cdn/${ddVersion}/img/profileicon/${player.profileIconId}.png`}
                                     alt="Profile icon"
-                                    className="h-20 w-20 rounded border-2 border-[#d9b36a]"
+                                    className="h-28 w-28 rounded border-2 border-[#d9b36a]"
                                 />
                                 <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 rounded border border-[#d9b36a] bg-[#0c1620] px-2 py-0.5 text-xs font-bold leading-none text-[#ede7db]">
                                     {player.summonerLevel}
@@ -185,6 +214,10 @@ function PlayerProfile(){
                                 <p className="text-4xl font-bold text-[#8d9aa7]">#{player.tagline}</p>
                             </div>
                             <p className="text-[#8d9aa7]">{player.region} • {player.gamesLoaded} recent games loaded</p>
+                            <button type="button" className=" mt-1 flex h-8 self-start items-center gap-2 rounded bg-[#d9b36a] px-3 text-sm font-bold text-black" onClick={handleUpdate} disabled={updating}>
+                                <RefreshCw size={14} />
+                                Update
+                            </button>
                         </div>
                     </div>
                     <div className="flex flex-col md:flex-row gap-3">
