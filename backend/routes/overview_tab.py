@@ -37,7 +37,7 @@ def get_conn():
 
 def get_match_ids(cursor, puuid):
     queue_filter = request.args.get('queueFilter', 'all')
-    game_count = request.args.get('gameCount', 50, type=int)
+    game_count = max(1, min(request.args.get('gameCount', 50, type=int), 100))
 
     filters = []
     params = [puuid]
