@@ -80,7 +80,10 @@ def build_games(match_ids, cached_matches, puuid):
             "end": match_data["info"]["gameStartTimestamp"] + match_data["info"]["gameDuration"] * 1000,
             "championName": me["championName"],
             "championId": me["championId"],
-            "win": me["win"]
+            "win": me["win"],
+            "kills": me["kills"],
+            "deaths": me["deaths"],
+            "assists": me["assists"],
         }
         games.append(info)
 
@@ -128,9 +131,10 @@ def get_sessions(puuid):
         cached_matches = get_cached_matches(cursor,match_ids)
         games = build_games(match_ids,cached_matches,puuid)
         sessions_list = build_sessions(games)
-        tz = "Asia/Manila"
+
 
         result = []
+        tz = request.args.get('tz', 'Asia/Manila')
         for session in sessions_list:
             session_dict = {
                 "wins":0,
@@ -148,7 +152,9 @@ def get_sessions(puuid):
             time_range = f"{start_time} - {end_time}"
             session_dict["timeRange"] = time_range
 
-            session_dict["champions"] = [{"championName":game['championName'],"championId": game['championId'], "win": game['win']}for game in session]
+            session_dict["champions"] = [{"championName":game['championName'],"championId": game['championId'], "win": game['win'],
+                                           "kda": f"{game['kills']}/{game['deaths']}/{game['assists']}",
+                                            "time": format_time(game['start'], tz),}for game in session]
             
 
             result.append(session_dict)
@@ -161,3 +167,97 @@ def get_sessions(puuid):
         cursor.close()
 
     return jsonify(result)
+
+
+@behaviour_tab_bp.route('/api/behaviour_tab/patterns/<puuid>')
+def get_patterns(puuid):
+    try:
+        conn = get_conn()
+        cursor = conn.cursor()
+
+        match_ids = get_match_ids(cursor,puuid)
+        cached_matches = get_cached_matches(cursor,match_ids)
+        games = build_games(match_ids,cached_matches,puuid)
+        session_list = build_sessions(games)
+
+        tz = request.args.get('tz', 'Asia/Manila')
+
+        winrate_per_game = {}
+        winrate_per_loss = {
+            label: {"label": label, "wins": 0, "losses": 0}
+            for label in ["0 losses", "1 losses", "2 losses", "3+ losses"]
+        }
+
+        for session in session_list:
+            for position,game in enumerate(session, start=1):
+                key_str = f"Game {position}" if position < 5 else "Game 5+"
+
+                if key_str not in winrate_per_game:
+                    winrate_per_game[key_str] = {
+                        "gameNumber": key_str,
+                        "wins": 0,
+                        "losses": 0
+                    }
+
+                if game["win"]:
+                    winrate_per_game[key_str]["wins"] += 1
+                else:
+                    winrate_per_game[key_str]["losses"] += 1
+
+        for session in session_list:
+            losses_in_a_row = 0     
+
+            for game in session:
+                bucket = min(losses_in_a_row, 3)
+                key_str = f"{bucket} losses" if bucket < 3 else "3+ losses"
+
+                if game["win"]:
+                    winrate_per_loss[key_str]["wins"] += 1
+                    losses_in_a_row = 0
+                else:
+                    winrate_per_loss[key_str]["losses"] += 1
+                    losses_in_a_row += 1
+
+        heatmap = {}
+
+        for game in games:
+            dt = datetime.fromtimestamp(game['start'] / 1000, tz=ZoneInfo(tz))
+            day = dt.weekday() 
+            block = dt.hour // 3 
+            key = (day, block)
+
+            if key not in heatmap:
+                heatmap[key] = {
+                    "day": day,
+                    "block": block,
+                    "wins":0,
+                    "losses":0
+                }
+
+            if game['win']:
+                heatmap[key]['wins'] += 1
+            else:
+                heatmap[key]['losses'] += 1
+
+        for game in winrate_per_game.values():
+            game["games"] = game["wins"] + game["losses"]
+            game["winrate"] = round(game["wins"] / (game["games"] or 1) * 100)
+
+        for game in winrate_per_loss.values():
+            game["games"] = game["wins"] + game["losses"]
+            game["winrate"] = round(game["wins"] / (game["games"] or 1) * 100)
+
+        for game in heatmap.values():
+            game["games"] = game["wins"] + game["losses"]
+            game["winrate"] = round(game["wins"] / (game["games"] or 1) * 100)
+                
+
+    finally:
+        cursor.close()
+        conn.close()
+
+    return jsonify({
+    "heatmap": list(heatmap.values()),
+    "byGameNumber": list(winrate_per_game.values()),
+    "byLossesGoingIn": list(winrate_per_loss.values()),
+})
