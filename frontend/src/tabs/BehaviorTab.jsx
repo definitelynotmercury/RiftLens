@@ -1,9 +1,20 @@
 // BehaviorTab.jsx
 import { useState, useEffect,Fragment} from "react"
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, ReferenceLine, ResponsiveContainer } from "recharts";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, ReferenceLine, ResponsiveContainer,AreaChart, Area,Tooltip} from "recharts";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const BLOCKS = ["00-03", "03-06", "06-09", "09-12", "12-15", "15-18", "18-21", "21-24"];
+
+function LpTooltip({ active, payload }) {
+        if (!active || !payload?.length) return null;
+        const p = payload[0].payload;
+        return (
+            <div className="lp-tooltip bg-[#0c1620] p-2 rounded">
+            <div>{p.date} · {p.result}</div>
+            <div>{p.label}</div>
+            </div>
+        );
+    }
 
 
 function BehaviorTab({player,queueFilter,gameCount}) {
@@ -11,7 +22,12 @@ function BehaviorTab({player,queueFilter,gameCount}) {
     const [ddVer,setDdVer] = useState('')
     const [sessions,setSessions] = useState([])
     const [patterns,setPatterns] = useState(null)
+    const [overview, setOverview] = useState()
+    const [lp, setLp] = useState(null)
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const picks = overview?.stablePicks ?? [];
+    const top = picks[0];         
+    const rest = picks.slice(1);
 
     useEffect(()=>{
         async function loadDdver(){
@@ -41,20 +57,114 @@ function BehaviorTab({player,queueFilter,gameCount}) {
         loadPatterns()
     },[player.puuid,queueFilter,gameCount])
 
-    if (!patterns) return <p>Loading...</p>;
+    useEffect(()=>{
+        async function loadOverview(){
+            const res = await fetch(`${BASEURL}/api/behaviour_tab/overview/${player.puuid}?queueFilter=${queueFilter}&gameCount=${gameCount}&tz=${tz}`)
+            const data = await res.json()
+            setOverview(data)
+        }
+        loadOverview()
+    },[player.puuid,queueFilter,gameCount])
+
+    useEffect(()=>{
+        async function loadLp(){
+            const res = await fetch(`${BASEURL}/api/behaviour_tab/lp/${player.puuid}?queueFilter=${queueFilter}&gameCount=${gameCount}&tz=${tz}`)
+            const data = await res.json()
+            setLp(data)
+        }
+        loadLp()
+    },[player.puuid,queueFilter,gameCount])
+
+    if (!patterns || !overview || !lp) return <p>Loading...</p>;
+    console.log("lp", lp);
     return (<>
         <div className="min-h-screen w-full gap-4">
             <hr className="my-6 border-t border-[#202d3a]" />
-            <div className="bg-[#202d3a] border border-[#202d3a] rounded overflow-hidden grid grid-cols-2 md:grid-cols-6 gap-px mb-4">
-                <p>s</p>
+            <div className="bg-[#202d3a] border border-[#202d3a] rounded overflow-hidden grid grid-cols-2 md:grid-cols-5 gap-px mb-4">
+                <div className="p-4 bg-[#0c1620]">
+                    <p className="font-display text-[#8d9aa7]">CURRENT STREAK</p>
+                    <p className="font-display text-2xl">{overview?.["currentStreak"]["count"]}{overview?.["currentStreak"]["type"]}</p>
+                </div>
+                <div className="p-4 bg-[#0c1620]">
+                    <p className="font-display text-[#8d9aa7]">LONGEST LOSS STREAK</p>
+                    <p className="font-display text-2xl">{overview?.["longestLossStreak"]}</p>
+                    <p className="font-sans text-[#8d9aa7] text-xs">Longest win streak {overview?.["longestWinStreak"]}</p>
+                </div>
+                <div className="p-4 bg-[#0c1620]">
+                    <p className="font-display text-[#8d9aa7]">SESSIONS</p>
+                    <p className="font-display text-2xl">{overview?.["sessions"]}</p>
+                    <p className="font-sans text-[#8d9aa7] text-xs">{overview?.["avgGamesPerSession"]} games avg</p>
+                </div>
+                <div className="p-4 bg-[#0c1620]">
+                    <p className="font-display text-[#8d9aa7]">TILT SESSION</p>
+                    <p className="font-display text-2xl">{overview?.["tiltSessions"]}</p>
+                    <p className="font-sans text-[#8d9aa7] text-xs">Sessions with 3+ losses in a row</p>
+                </div>
+                <div className="p-4 bg-[#0c1620]">
+                    <p className="font-display text-[#8d9aa7]">TILT PENALTY</p>
+                    <p className="font-display text-2xl">{overview?.["tiltPenalty"]}%</p>
+                    <p className="font-sans text-[#8d9aa7] text-xs">WR fresh vs. after 2+ losses</p>
+                </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-[3fr_2fr] gap-4 mb-4">
-                <div className=" bg-[#202d3a] border border-[#202d3a] rounded overflow-hidden gap-px">
-                    <p>s</p>
+                <div className=" flex flex-col bg-[#202d3a] border border-[#202d3a] rounded overflow-hidden gap-px">
+                    <div className="bg-[#0c1620] p-4">
+                        <p className="font-display text-xl">LP TRAJECTORY</p>
+                        <p className="font-sans text-xs text-[#8d9aa7]">Ranked Solo/Duo, reconstructed backwards from current LP using estimated ±LP per game.</p>
+                    </div>
+                    <div className="bg-[#0c1620] p-4 flex gap-4 items-end">
+                        <div className=" flex gap-1">
+                            <p className="font-display text-xl">{lp.rank}</p>
+                            <p className="font-display text-xl">{lp.currentLp}</p>
+                        </div>
+                        <div className=" flex gap-1">
+                            <p className="font-display text-md">{lp.totalChange}</p>
+                            <p className="font-display text-md">LP over</p>
+                            <p className="font-display text-md">{lp.games} games</p>
+                        </div>
+                    </div>
+                    <div className="bg-[#0c1620] p-4 h-60">
+                        <ResponsiveContainer width="100%" height="100%">
+                            <AreaChart data={lp.points}>
+                                <XAxis dataKey="game" interval={3} />
+                                <YAxis domain={["dataMin - 20", "dataMax + 20"]} width={40}/>
+                                <Tooltip content={<LpTooltip />} />
+                                <Area type="linear" dataKey="lp" stroke="#e0b95a" fill="#e0b95a" fillOpacity={0.1} />
+                            </AreaChart>
+                        </ResponsiveContainer>
+                    </div>
+
+
                 </div>
-                <div className=" bg-[#202d3a] border border-[#202d3a] rounded overflow-hidden gap-px">
-                    <p>s</p>
+                <div className=" flex flex-col bg-[#202d3a] border border-[#202d3a] rounded overflow-hidden gap-px">
+                    <div className="bg-[#0c1620] p-4">
+                        <p className="font-display text-xl">STABLE PICK</p>
+                        <p className="font-sans text-xs text-[#8d9aa7]">Ranked by smoothed winrate, KDA consistency and results right after a loss (3+ games).</p>
+                    </div>
+                    {ddVer && top && (
+                        <div className="bg-[#0c1620] p-4 flex items-center gap-3">
+                        <img src={`https://ddragon.leagueoflegends.com/cdn/${ddVer}/img/champion/${top.championName}.png`}
+                            className="w-16 h-16 border-2 border-[#c8aa6e]" />
+                        <div>
+                            <p className="font-sans text-xs text-[#c8aa6e]">YOUR COMFORT PICK</p>
+                            <p className="font-display text-2xl uppercase">{top.championName}</p>
+                            <p className="font-sans text-xs text-[#8d9aa7]">
+                            {top.winrate}% over {top.games} games · {top.consistency}% consistency · {top.afterLossWinrate}% after a loss ({top.afterLossGames}G)
+                            </p>
+                        </div>
+                        </div>
+                    )}
+                    {rest.map((pick) => (
+                        <div key={pick.championId} className="bg-[#0c1620] px-4 py-2 flex items-center gap-3 text-sm">
+                        <img src={`https://ddragon.leagueoflegends.com/cdn/${ddVer}/img/champion/${pick.championName}.png`} className="w-7 h-7"/>
+                        <span className="flex-1">{pick.championName}</span>
+                        <span className={pick.winrate >= 60 ? "text-[#3fa9f5]" : "text-white"}>
+                            {pick.winrate}%
+                        </span>
+                        <span className="w-20 text-right text-[#8d9aa7]">{pick.consistency}% cons.</span>
+                        </div>
+                    ))}
                 </div>
             </div>
 
@@ -145,7 +255,7 @@ function BehaviorTab({player,queueFilter,gameCount}) {
                     <p className="font-sans text-sm text-[#8d9aa7]">Games grouped when less than an hour passes between them.</p>
                 </div>
                 {sessions.map(i=>(
-                    <Fragment>
+                    <Fragment key={`${i.date}-${i.timeRange}`}>
                         <div className="bg-[#0c1620] p-4 flex flex-col gap-8 md:flex-row">
                             <div className="w-27">
                                 <p className="font-display text-md">{i.date}</p>

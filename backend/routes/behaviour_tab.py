@@ -5,6 +5,7 @@ import psycopg2
 from psycopg2.extras import RealDictCursor
 from datetime import datetime
 from zoneinfo import ZoneInfo
+import statistics
 
 behaviour_tab_bp = Blueprint('behaviour_tab', __name__)
 load_dotenv()
@@ -20,8 +21,8 @@ def get_conn():
         cursor_factory=RealDictCursor
     )
 
-def get_match_ids(cursor,puuid):
-    game_filter = request.args.get('queueFilter','all')
+def get_match_ids(cursor, puuid, queue=None):
+    game_filter = queue if queue is not None else request.args.get('queueFilter', 'all')
     game_count = max(1, min(request.args.get('gameCount', 50, type=int), 100))
 
     filter = []
@@ -169,7 +170,7 @@ def get_sessions(puuid):
     return jsonify(result)
 
 
-@behaviour_tab_bp.route('/api/behaviour_tab/patterns/<puuid>')
+@behaviour_tab_bp.route('/api/behaviour_tab/patterns/<puuid>',methods=['GET'])
 def get_patterns(puuid):
     try:
         conn = get_conn()
@@ -261,3 +262,216 @@ def get_patterns(puuid):
     "byGameNumber": list(winrate_per_game.values()),
     "byLossesGoingIn": list(winrate_per_loss.values()),
 })
+
+
+@behaviour_tab_bp.route('/api/behaviour_tab/overview/<puuid>',methods=['GET'])
+def get_overview(puuid):
+    try:
+        conn = get_conn()
+        cursor = conn.cursor()
+
+        match_ids = get_match_ids(cursor,puuid)
+        cached_matches = get_cached_matches(cursor,match_ids)
+        games = build_games(match_ids,cached_matches,puuid)
+        session_list = build_sessions(games)
+
+        sessions_count = (len(session_list) or 1)
+        avg_games_per_session = round(len(games)/ (len(session_list) or 1),1)
+
+        longest_win = 0
+        longest_loss = 0
+        win_run = 0
+        loss_run = 0
+
+        for game in games:
+            if game['win']:
+                win_run += 1
+                loss_run = 0
+                if win_run > longest_win:
+                    longest_win = win_run
+            else:
+                win_run = 0
+                loss_run += 1
+                if loss_run > longest_loss:
+                        longest_loss = loss_run
+        if win_run > 0:
+            current_streak = {"count": win_run, "type": "W"}
+        else:
+            current_streak = {"count": loss_run, "type": "L"}
+
+        tilt_sessions = 0
+
+        for session in session_list:
+            tilt_run = 0
+            for game in session:
+                if game['win']:
+                    tilt_run = 0
+                else:
+                    tilt_run += 1
+
+                if tilt_run > 2:
+                    tilt_sessions += 1
+                    break
+
+        fresh_games = 0
+        fresh_wins = 0
+        after_games = 0
+        after_wins = 0
+
+        for session in session_list:
+            losses_in_a_row = 0
+
+            for game in session:
+                if losses_in_a_row == 0:
+                    fresh_games += 1
+                    if game['win']:
+                        fresh_wins += 1
+                elif losses_in_a_row >= 2:
+                    after_games += 1
+                    if game['win']:
+                        after_wins += 1
+
+
+                if game['win']:
+                    losses_in_a_row = 0
+                else:
+                    losses_in_a_row += 1
+
+        fresh_wr = fresh_wins / (fresh_games or 1) * 100
+        after_wr = after_wins / (after_games or 1) * 100
+
+        tilt_penalty = round(after_wr - fresh_wr)
+
+        champions = {}
+
+        for game in games:
+            champ_id = game['championId']
+
+            if champ_id not in champions:
+                champions[champ_id] = {
+                    "championId": champ_id,
+                    "championName": game['championName'],
+                    "games": 0,
+                    "wins": 0,
+                    "kdas": [],
+                    "afterLossGames": 0,
+                    "afterLossWins": 0,
+                }
+
+            champions[champ_id]["games"] += 1
+            if game['win']:
+                champions[champ_id]["wins"] += 1
+
+            champions[champ_id]["kdas"].append(min(10, round((game['kills']+game['assists'])/(game['deaths'] or 1),2)))
+
+        for session in session_list:
+            for i in range(1, len(session)):
+                previous = session[i - 1]
+                game = session[i]
+
+                if not previous['win']:
+                    champions[game['championId']]['afterLossGames'] += 1
+                    if game['win']:
+                        champions[game['championId']]['afterLossWins'] += 1
+
+        for champ in champions.values():
+            kdas = champ['kdas']
+            avg_kda = sum(kdas) / len(kdas)
+
+
+            champ['smoothedWr'] = (champ['wins'] + 2) / (champ['games'] + 4)
+            champ['consistency'] = champ['consistency'] = 1 / (1 + statistics.pstdev(kdas) / max(avg_kda, 0.5))
+            champ['afterLossWr'] = (champ['afterLossWins'] + 1) / (champ['afterLossGames'] + 2)
+            champ['score'] = 0.5 * champ['smoothedWr'] + 0.3 * champ['consistency'] + 0.2 * champ['afterLossWr']
+
+            champ.pop('kdas', None)
+
+
+        result = sorted((champ for champ in champions.values() if champ['games'] >= 3), key=lambda champ: champ['score'], reverse=True)[:6]
+
+        stable_pick = [
+            {
+                "championId": c['championId'],
+                "championName": c['championName'],
+                "games": c['games'],
+                "winrate": round(c['smoothedWr'] * 100),
+                "consistency": round(c['consistency'] * 100),
+                "afterLossWinrate": round(c['afterLossWr'] * 100),
+                "afterLossGames": c['afterLossGames'],
+            }
+            for c in result
+        ]
+        
+
+    finally:
+            cursor.close()
+            conn.close()
+
+    return jsonify({
+        "currentStreak": current_streak,
+        "longestLossStreak": longest_loss,
+        "longestWinStreak": longest_win,
+        "sessions": sessions_count,
+        "avgGamesPerSession": avg_games_per_session,
+        "tiltSessions": tilt_sessions,
+        "tiltPenalty": tilt_penalty,
+        "stablePicks": stable_pick,
+    })
+
+@behaviour_tab_bp.route('/api/behaviour_tab/lp/<puuid>',methods=['GET'])
+def get_lp(puuid):
+    try:
+        conn = get_conn()
+        cursor = conn.cursor()
+
+        match_ids = get_match_ids(cursor, puuid, 420)
+        cached_matches = get_cached_matches(cursor, match_ids)
+        games = build_games(match_ids, cached_matches, puuid)
+
+        cursor.execute("""
+            SELECT tier, division, lp
+            FROM ranked_snapshots
+            WHERE puuid = %s AND queue_type = 'RANKED_SOLO_5x5'
+            ORDER BY captured_at DESC
+            LIMIT 1
+        """, [puuid])
+
+        snapshot = cursor.fetchone()
+
+        tz = request.args.get('tz', 'Asia/Manila')
+        tier_label = "Master+" if snapshot['tier'] in ("MASTER", "GRANDMASTER", "CHALLENGER") else snapshot['tier'].title()
+
+        LP_PER_GAME = 20
+        lp = snapshot['lp']
+        points = []
+
+        for game in reversed(games):
+            points.append({
+                "lp": lp,                                   
+                "date": format_date(game['start'], tz),     
+                "result": "Win" if game['win'] else "Loss",
+                "label": f"{tier_label} {lp} LP",          
+            })
+
+            if game['win']:
+                lp -= LP_PER_GAME      
+            else:
+                lp += LP_PER_GAME     
+
+        points.reverse()  
+
+        total_change = snapshot['lp'] - lp
+
+        for i, point in enumerate(points, start=1):
+            point["game"] = f"G{i}"
+    finally:
+        cursor.close()
+        conn.close()
+
+    return jsonify({
+        "currentLp": snapshot['lp'],
+        "totalChange": total_change,
+        "games": len(games),
+        "points": points,
+        "rank": snapshot['tier']
+    })
