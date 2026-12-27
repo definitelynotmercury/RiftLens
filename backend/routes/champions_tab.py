@@ -50,6 +50,7 @@ def get_match_ids(cursor,puuid):
     return cursor.fetchall()
 
 
+
 @lru_cache(maxsize=1)
 def get_latest_version():
     res = requests.get("https://ddragon.leagueoflegends.com/api/versions.json", timeout=10)

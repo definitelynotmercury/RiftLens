@@ -20,7 +20,7 @@ function LpTooltip({ active, payload }) {
 function BehaviorTab({player,queueFilter,gameCount}) {
     const BASEURL = "http://127.0.0.1:5000"
     const [ddVer,setDdVer] = useState('')
-    const [sessions,setSessions] = useState([])
+    const [sessions, setSessions] = useState(null)
     const [patterns,setPatterns] = useState(null)
     const [overview, setOverview] = useState()
     const [lp, setLp] = useState(null)
@@ -28,6 +28,8 @@ function BehaviorTab({player,queueFilter,gameCount}) {
     const picks = overview?.stablePicks ?? [];
     const top = picks[0];         
     const rest = picks.slice(1);
+    const BLUE = "text-[#37aae3]";
+    const RED = "text-[#a94048]";
 
     useEffect(()=>{
         async function loadDdver(){
@@ -75,19 +77,34 @@ function BehaviorTab({player,queueFilter,gameCount}) {
         loadLp()
     },[player.puuid,queueFilter,gameCount])
 
-    if (!patterns || !overview || !lp) return <p>Loading...</p>;
-    console.log("lp", lp);
+    if (!sessions || !patterns || !overview || !lp) return <p>Loading...</p>;
+    if (sessions.length === 0) {
+        return (
+            <div className="min-h-screen w-full">
+                <hr className="my-6 border-t border-[#202d3a]" />
+                <div className="bg-[#0c1620] border border-[#202d3a] rounded p-8 text-center">
+                    <p className="font-sans text-[#8d9aa7]">
+                        No completed games in this queue. Try another filter or load more games.
+                    </p>
+                </div>
+            </div>
+        );
+    }
     return (<>
         <div className="min-h-screen w-full gap-4">
             <hr className="my-6 border-t border-[#202d3a]" />
             <div className="bg-[#202d3a] border border-[#202d3a] rounded overflow-hidden grid grid-cols-2 md:grid-cols-5 gap-px mb-4">
                 <div className="p-4 bg-[#0c1620]">
                     <p className="font-display text-[#8d9aa7]">CURRENT STREAK</p>
-                    <p className="font-display text-2xl">{overview?.["currentStreak"]["count"]}{overview?.["currentStreak"]["type"]}</p>
+                    <p className={`font-display text-2xl ${overview.currentStreak.type === "W" ? BLUE : RED}`}>
+                        {overview.currentStreak.count}{overview.currentStreak.type}
+                    </p>
                 </div>
                 <div className="p-4 bg-[#0c1620]">
                     <p className="font-display text-[#8d9aa7]">LONGEST LOSS STREAK</p>
-                    <p className="font-display text-2xl">{overview?.["longestLossStreak"]}</p>
+                    <p className={`font-display text-2xl ${overview.longestLossStreak > 0 ? RED : "text-[#8d9aa7]"}`}>
+                        {overview.longestLossStreak}
+                    </p>
                     <p className="font-sans text-[#8d9aa7] text-xs">Longest win streak {overview?.["longestWinStreak"]}</p>
                 </div>
                 <div className="p-4 bg-[#0c1620]">
@@ -119,9 +136,9 @@ function BehaviorTab({player,queueFilter,gameCount}) {
                             <p className="font-display text-xl">{lp.currentLp}</p>
                         </div>
                         <div className=" flex gap-1">
-                            <p className="font-display text-md">{lp.totalChange}</p>
-                            <p className="font-display text-md">LP over</p>
-                            <p className="font-display text-md">{lp.games} games</p>
+                            <p className={`font-display text-md ${lp.totalChange >= 0 ? BLUE : RED}`}>
+                                {lp.totalChange >= 0 ? "+" : ""}{lp.totalChange} LP over {lp.games} games
+                            </p>
                         </div>
                     </div>
                     <div className="bg-[#0c1620] p-4 h-60">
@@ -159,7 +176,7 @@ function BehaviorTab({player,queueFilter,gameCount}) {
                         <div key={pick.championId} className="bg-[#0c1620] px-4 py-2 flex items-center gap-3 text-sm">
                         <img src={`https://ddragon.leagueoflegends.com/cdn/${ddVer}/img/champion/${pick.championName}.png`} className="w-7 h-7"/>
                         <span className="flex-1">{pick.championName}</span>
-                        <span className={pick.winrate >= 60 ? "text-[#3fa9f5]" : "text-white"}>
+                        <span className={pick.winrate >= 60 ? "text-[#37aae3]" : "text-white"}>
                             {pick.winrate}%
                         </span>
                         <span className="w-20 text-right text-[#8d9aa7]">{pick.consistency}% cons.</span>

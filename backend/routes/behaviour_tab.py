@@ -441,7 +441,8 @@ def get_lp(puuid):
         tz = request.args.get('tz', 'Asia/Manila')
         tier_label = "Master+" if snapshot['tier'] in ("MASTER", "GRANDMASTER", "CHALLENGER") else snapshot['tier'].title()
 
-        LP_PER_GAME = 20
+        LP_PER_WIN = 21
+        LP_PER_LOSS = 20
         lp = snapshot['lp']
         points = []
 
@@ -454,9 +455,9 @@ def get_lp(puuid):
             })
 
             if game['win']:
-                lp -= LP_PER_GAME      
+                lp -= LP_PER_WIN      
             else:
-                lp += LP_PER_GAME     
+                lp += LP_PER_LOSS     
 
         points.reverse()  
 

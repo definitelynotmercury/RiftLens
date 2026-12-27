@@ -25,11 +25,10 @@ function OverviewTab({player,queueFilter,gameCount}){
     const BASEURL = "http://127.0.0.1:5000"
 
     const [ddVersion, setDdVersion] = useState('')
-
-    const [gameStatBar,setGameStatBar] = useState([])
-    const [championPoolStats,setChampionPoolStats] = useState([])
-    const [matchupStats,setMatchupStats] = useState([])
-    const [patchStats,setPatchStats] = useState([])
+    const [gameStatBar,setGameStatBar] = useState(null)
+    const [championPoolStats,setChampionPoolStats] = useState(null)
+    const [matchupStats,setMatchupStats] = useState(null)
+    const [patchStats,setPatchStats] = useState(null)
     const cell = "bg-[#0c1620] p-2 flex items-center";
 
 
@@ -79,6 +78,20 @@ function OverviewTab({player,queueFilter,gameCount}){
         loadVersion()
     }, [])
 
+
+    if (!gameStatBar || !championPoolStats || !matchupStats || !patchStats) return <p>Loading...</p>;
+        if (championPoolStats.length === 0) {
+        return (
+            <div className="min-h-screen w-full">
+                <hr className="my-6 border-t border-[#202d3a]" />
+                <div className="bg-[#0c1620] border border-[#202d3a] rounded p-8 text-center">
+                    <p className="font-sans text-[#8d9aa7]">
+                        No completed games in this queue. Try another filter or load more games.
+                    </p>
+                </div>
+            </div>
+        );
+    }
 
     const chartData = [...patchStats].sort((a, b) => {
         const [aMaj, aMin] = a.patchVersion.split(".").map(Number);
