@@ -290,7 +290,7 @@ function PlayerProfile(){
                 {activeTab === "OVERVIEW" && <OverviewTab player={player} queueFilter={queueFilter} gameCount={games} />}
                 {activeTab === "CHAMPIONS" && <ChampionsTab player={player} queueFilter={queueFilter} gameCount={games}/>}
                 {activeTab === "BEHAVIOR" && <BehaviorTab player={player} queueFilter={queueFilter} gameCount={games}/>}
-                {activeTab === "MATCH HISTORY" && <MatchHistoryTab player={player}/>}
+                {activeTab === "MATCH HISTORY" && <MatchHistoryTab player={player} queueFilter={queueFilter} gameCount={games}/>}
             </div>
         </div>
         </>

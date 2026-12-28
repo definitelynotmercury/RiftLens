@@ -40,16 +40,16 @@ const getKdaColor = (kda) => {
 function ChampionsTab({player,queueFilter,gameCount}){
     const BASEURL = "http://127.0.0.1:5000"
     const [ddVersion,setDdVersion] = useState('')
-    const [championList, setChampionList] = useState([])
-    const [summaryStat,setSummaryStat]= useState([])
-    const [trendStat,setTrendStat]= useState([])
-    const [matchupStat, setMatchupStat] = useState([])
-    const [itemsStat, setItemsStat] = useState([])
-    const [gameDurationStat, setGameDurationStat] = useState([])
+    const [championList, setChampionList] = useState(null)
+    const [summaryStat, setSummaryStat] = useState(null)
+    const [trendStat, setTrendStat] = useState(null)
+    const [matchupStat, setMatchupStat] = useState(null)
+    const [itemsStat, setItemsStat] = useState(null)
+    const [gameDurationStat, setGameDurationStat] = useState(null)
     const [selectedChampionId, setSelectedChampionId] = useState()
-    const overallKda = trendStat[0]?.overallKda;
-    const overallCs = trendStat[0]?.overallCsPerMinute;
-    const selectedGames = championList.find(c => c.championId === selectedChampionId)?.games
+    const overallKda = trendStat?.[0]?.overallKda;
+    const overallCs = trendStat?.[0]?.overallCsPerMinute;
+    const selectedGames = championList?.find(c => c.championId === selectedChampionId)?.games
     const notEnoughGames = selectedGames != null && selectedGames < MIN_GAMES
 
     const WinLossDot = ({ cx, cy, payload }) => {
@@ -217,7 +217,8 @@ function ChampionsTab({player,queueFilter,gameCount}){
     },[player.puuid, selectedChampionId,queueFilter,gameCount])
 
 
-
+    if (championList?.length === 0) return <NoDataAvailable />
+    if (!championList || !summaryStat || !trendStat || !matchupStat || !itemsStat || !gameDurationStat) return <p>Loading...</p>;
     return(<>
         <div className="min-h-screen w-full">
             <hr className="my-6 border-t border-[#202d3a]" />

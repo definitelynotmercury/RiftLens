@@ -144,7 +144,7 @@ function BehaviorTab({player,queueFilter,gameCount}) {
                     <div className="bg-[#0c1620] p-4 h-60">
                         <ResponsiveContainer width="100%" height="100%">
                             <AreaChart data={lp.points}>
-                                <XAxis dataKey="game" interval={3} />
+                                <XAxis dataKey="game" interval="preserveStartEnd" minTickGap={20} />
                                 <YAxis domain={["dataMin - 20", "dataMax + 20"]} width={40}/>
                                 <Tooltip content={<LpTooltip />} />
                                 <Area type="linear" dataKey="lp" stroke="#e0b95a" fill="#e0b95a" fillOpacity={0.1} />

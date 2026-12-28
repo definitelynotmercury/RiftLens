@@ -51,7 +51,6 @@ def get_match_ids(cursor,puuid):
 
 def get_cached_matches(cursor,match_ids):
 
-    match_ids.reverse()
     id_list = [ m['match_id'] for m in match_ids]
 
     cursor.execute("""
