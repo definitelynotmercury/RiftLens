@@ -57,8 +57,15 @@ function MatchHistoryTab({player,queueFilter,gameCount}) {
     const BASEURL = "http://127.0.0.1:5000"
     const [ddVersion,setDdVersion] = useState('')
     const [matches, setMatches] = useState(null)
+    const [openIds, setOpenIds] = useState([])
     const [visible, setVisible] = useState(20)
     const maxGames = matches?.length ?? 0
+    const COLS = "grid grid-cols-[2fr_1fr_1.5fr_0.7fr_0.7fr_2fr] items-center gap-2 px-4 py-2"
+
+
+    function toggleMatch(id) {
+        setOpenIds(prev => prev.includes(id) ? prev.filter(item => item !== id) : [...prev, id])
+    }
 
     useEffect(()=>{
         async function loadVersion(){
@@ -88,53 +95,38 @@ function MatchHistoryTab({player,queueFilter,gameCount}) {
         <hr className="my-6 border-t border-[#202d3a]" />
         
         {matches.slice(0, visible).map(i=>(
-            <Fragment key={i.matchId}>
-                <div className={`rounded-md border-l-4 p-4 flex flex-row items-center ${i.win ? "border-blue-500 bg-[#152a3a]" : "border-red-500 bg-[#2a1a22]"} `}>
-                    <div className="w-30 gap-1 flex flex-col">
-                        <p className={`font-display text-lg ${i.win ? "text-[#37aae3]" :"text-[#a94048]" }`}>{i.queue}</p>
+                <div key={i.matchId} className={`rounded-md border-l-4 overflow-hidden ${i.win ? "border-blue-500" : "border-red-500"}`}>
+                    <div className={`relative p-3 pr-10 sm:p-4 sm:pr-10 flex flex-wrap xl:flex-nowrap items-center gap-x-4 gap-y-3 cursor-pointer ${i.win ? "bg-[#152a3a]" : "bg-[#2a1a22]"}`} onClick={() => toggleMatch(i.matchId)}>
+
+                    {/* queue info */}
+                    <div className="w-24 xl:w-28 shrink-0 flex flex-col gap-1">
+                        <p className={`font-display text-lg ${i.win ? "text-[#37aae3]" : "text-[#a94048]"}`}>{i.queue}</p>
                         <p className="font-sans text-sm text-[#8d9aa7]">{i.timeAgo}</p>
-                        <div className="flex gap-1">
-                            <p className="font-display text-sm">{i.win ? "Victory" : "Defeat"}  • </p>
-                            <p className="font-display text-sm text-[#8d9aa7]">{i.duration}</p>
+                        <p className="font-display text-sm">
+                            {i.win ? "Victory" : "Defeat"} <span className="text-[#8d9aa7]">• {i.duration}</span>
+                        </p>
+                    </div>
+
+                    {/* champion, spells, runes */}
+                    <div className="flex gap-1 shrink-0">
+                        <div className="relative w-fit h-fit">
+                            <img src={`https://ddragon.leagueoflegends.com/cdn/${ddVersion}/img/champion/${i.champion}.png`} alt={i.champion} className="w-15 h-15" />
+                            <span className="absolute bottom-0 right-0 bg-black text-white text-xs px-1 rounded">{i.level}</span>
+                        </div>
+                        <div className="flex flex-col gap-1">
+                            {i.spells.map((spell, slot) => (
+                                <img key={slot} src={`https://ddragon.leagueoflegends.com/cdn/${ddVersion}/img/spell/${SPELL_MAP[spell]}.png`} alt={SPELL_MAP[spell]} className="w-7 h-7 rounded" />
+                            ))}
+                        </div>
+                        <div className="flex flex-col gap-1">
+                            {[i.keystone, i.secondaryTree].map((rune, slot) => (
+                                <img key={slot} src={`https://ddragon.leagueoflegends.com/cdn/img/${RUNE_ICON_MAP[rune]}`} alt={`${rune}`} className="w-7 h-7 rounded" />
+                            ))}
                         </div>
                     </div>
-                    <div className="w-40 gap-1 flex">
-                        <div className="relative w-fit">
-                            <img
-                                src={`https://ddragon.leagueoflegends.com/cdn/${ddVersion}/img/champion/${i.champion}.png`}
-                                alt={`${i.champion}`}
-                                className="w-15 h-15 shrink-0"
-                            />
-                             <span className="absolute bottom-0 right-0 bg-black text-white text-xs px-1 rounded">
-                                {i.level}
-                            </span>
-                        </div>
-                        <div className="gap-1 flex flex-col">
-                            <img
-                                src={`https://ddragon.leagueoflegends.com/cdn/${ddVersion}/img/spell/${SPELL_MAP[i.spells[0]]}.png`}
-                                alt={`${SPELL_MAP[i.spells[0]]}`}
-                                className="w-7 h-7 shrink-0 rounded"
-                            />
-                            <img
-                                src={`https://ddragon.leagueoflegends.com/cdn/${ddVersion}/img/spell/${SPELL_MAP[i.spells[1]]}.png`}
-                                alt={`${SPELL_MAP[i.spells[1]]}`}
-                                className="w-7 h-7 shrink-0 rounded"
-                            />
-                        </div>
-                        <div className="gap-1 flex flex-col">
-                            <img
-                                src={`https://ddragon.leagueoflegends.com/cdn/img/${RUNE_ICON_MAP[i.keystone]}`}
-                                alt={`${i.keystone}`}
-                                className="w-7 h-7 shrink-0 rounded"
-                            />
-                            <img
-                                src={`https://ddragon.leagueoflegends.com/cdn/img/${RUNE_ICON_MAP[i.secondaryTree]}`}
-                                alt={`${i.secondaryTree}`}
-                                className="w-7 h-7 shrink-0 rounded"
-                            />
-                        </div>
-                    </div>
-                    <div className="w-30 flex flex-col gap-1">
+
+                    {/* KDA */}
+                    <div className="w-24 shrink-0 flex flex-col gap-1">
                         <div className="flex gap-1.5 font-display text-lg font-bold">
                             <p>{i.kills}</p>
                             <p className="text-[#5b6875]">/</p>
@@ -144,58 +136,100 @@ function MatchHistoryTab({player,queueFilter,gameCount}) {
                         </div>
                         <p className="font-sans text-sm text-[#8d9aa7]">{i.kda.toFixed(2)} KDA</p>
                     </div>
-                    <div className="w-10 flex flex-col gap-1">
-                        <p className="font-display text-[#5b6875] text-sm">P/Kill</p>
-                        <p className="font-display text-[#5b6875] text-sm">CS</p>
-                        <p className="font-display text-[#5b6875] text-sm">vision</p>
+
+                    {/* stats */}
+                    <div className="shrink-0 grid grid-cols-[auto_auto] gap-x-3 gap-y-1 font-display text-sm">
+                        <p className="text-[#5b6875]">P/Kill</p><p>{i.kp}%</p>
+                        <p className="text-[#5b6875]">CS</p><p>{i.cs} ({i.csPerMin})</p>
+                        <p className="text-[#5b6875]">Vision</p><p>{i.vision}</p>
                     </div>
-                    <div className="w-20 flex flex-col gap-1">
-                        <p className="font-display text-sm">{i.kp}%</p>
-                        <p className="font-display text-sm">{i.cs}({i.csPerMin})</p>
-                        <p className="font-display text-sm">{i.vision}</p>
-                    </div>
-                    <div className="w-80 flex flex-row gap-1">
-                        {i.items.map((item,slot) =>(
+
+                    {/* items and trinket */}
+                    <div className="w-full md:w-auto shrink-0 flex gap-1">
+                        {[...i.items, i.trinket].map((item, slot) =>
                             item === 0
-                            ? <div key={slot} className="w-7 h-7 shrink-0 rounded bg-black/30" />
-                            : <img 
-                                src={`https://ddragon.leagueoflegends.com/cdn/${ddVersion}/img/item/${item}.png`}
-                                alt={`${item}`}
-                                className="w-7 h-7 shrink-0 rounded"
-                            />
-                        ))}
-                        <img 
-                                src={`https://ddragon.leagueoflegends.com/cdn/${ddVersion}/img/item/${i.trinket}.png`}
-                                alt={`${i.trinket}`}
-                                className="w-7 h-7 shrink-0 rounded"
-                            />
+                                ? <div key={slot} className="w-7 h-7 rounded bg-black/30" />
+                                : <img key={slot} src={`https://ddragon.leagueoflegends.com/cdn/${ddVersion}/img/item/${item}.png`} alt={`${item}`} className="w-7 h-7 rounded" />
+                        )}
                     </div>
-                    <div className="w-35 flex flex-col gap-1">
-                        {i.teams[0].players.map(p=>(
-                            <div className="flex gap-2">
-                                <img 
-                                src={`https://ddragon.leagueoflegends.com/cdn/${ddVersion}/img/champion/${p.champion}.png`}
-                                alt={`${p.champion}`}
-                                className="w-5 h-5 shrink-0"
-                                />
-                                <p className="font-display text-sm text-[#5b6880]">{p.name}</p>
-                            </div>
-                        ))}
-                    </div>
-                    <div className="w-35 flex flex-col gap-1">
-                        {i.teams[1].players.map(p=>(
-                            <div className="flex gap-2">
-                                <img 
-                                src={`https://ddragon.leagueoflegends.com/cdn/${ddVersion}/img/champion/${p.champion}.png`}
-                                alt={`${p.champion}`}
-                                className="w-5 h-5 shrink-0"
-                                />
-                                <p className="font-display text-sm text-[#5b6880]">{p.name}</p>
-                            </div>
-                        ))}
-                    </div>
+
+                    {/* both teams, wide screens only */}
+                    {i.teams.map(team => (
+                        <div key={team.side} className="hidden xl:flex w-32 min-w-0 flex-col gap-1">
+                            {team.players.map((p, index) => (
+                                <div key={index} className="flex gap-2 min-w-0">
+                                    <img src={`https://ddragon.leagueoflegends.com/cdn/${ddVersion}/img/champion/${p.champion}.png`} alt={p.champion} className="w-5 h-5 shrink-0" />
+                                    <p className="truncate font-display text-sm text-[#5b6880]">{p.name}</p>
+                                </div>
+                            ))}
+                        </div>
+                    ))}
+
+                    <svg className={`absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-[#8d9aa7] transition-transform ${openIds.includes(i.matchId) ? "rotate-180" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M6 9l6 6 6-6" />
+                    </svg>
                 </div>
-            </Fragment>
+                {openIds.includes(i.matchId) && (
+                <div className="bg-[#0c1621]">
+                    {i.teams.map(team => (
+                        <div key={team.side} className="border-t border-[#202d3a]">
+                            <p className="px-4 py-2 text-sm font-display text-[#8d9aa7]">
+                                <span className={team.win ? "text-[#37aae3]" : "text-[#a94048]"}>{team.win ? "Victory" : "Defeat"}</span> • {team.side} • {team.kills} kills
+                            </p>
+
+                            <div className="hidden lg:grid grid-cols-[2fr_1fr_1.5fr_0.7fr_0.7fr_2fr] gap-2 px-4 py-2 font-display text-sm text-[#5b6875] uppercase">
+                                <p>Player</p><p>KDA</p><p>Damage</p><p>CS</p><p>Vision</p><p>Items</p>
+                            </div>
+
+                            {team.players.map((p, index) => (
+                                <div key={index} className={`flex flex-wrap items-center gap-x-4 gap-y-2 lg:grid lg:grid-cols-[2fr_1fr_1.5fr_0.7fr_0.7fr_2fr] lg:gap-2 px-4 py-2 border-t border-[#202d3a] font-sans text-sm ${p.isPlayer ? "bg-[#152a3a]" : ""}`}>
+                                    <div className="w-full lg:w-auto min-w-0 flex gap-1 items-center">
+                                        <img src={`https://ddragon.leagueoflegends.com/cdn/${ddVersion}/img/champion/${p.champion}.png`} alt={p.champion} className="w-9 h-9 shrink-0" />
+                                        <div className="flex flex-col gap-1">
+                                            {p.spells.map((spell, slot) => (
+                                                <img key={slot} src={`https://ddragon.leagueoflegends.com/cdn/${ddVersion}/img/spell/${SPELL_MAP[spell]}.png`} alt={SPELL_MAP[spell]} className="w-4 h-4 rounded" />
+                                            ))}
+                                        </div>
+                                        <img src={`https://ddragon.leagueoflegends.com/cdn/img/${RUNE_ICON_MAP[p.keystone]}`} alt={`${p.keystone}`} className="w-7 h-7 shrink-0" />
+                                        <div className="min-w-0">
+                                            <p className="truncate">{p.name} <span className="text-[#5b6875]">#{p.tag}</span></p>
+                                            <p className="text-[#5b6875]">{p.champion}</p>
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <p>{p.kills}/<span className="text-[#e0555f]">{p.deaths}</span>/{p.assists} <span className="text-[#5b6875]">({p.kp}%)</span></p>
+                                        <p className="text-[#8d9aa7]">{p.kda.toFixed(2)} KDA</p>
+                                    </div>
+
+                                    <div className="w-20 lg:w-auto">
+                                        <p>{p.damage.toLocaleString()}<span className="lg:hidden text-[#5b6875]"> dmg</span></p>
+                                        <div className="h-1.5 w-4/5 rounded bg-[#202d3a]">
+                                            <div className={`h-full rounded ${team.win ? "bg-[#37aae3]" : "bg-[#e0555f]"}`} style={{ width: `${p.damagePct}%` }} />
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <p>{p.cs}<span className="lg:hidden text-[#5b6875]"> CS</span></p>
+                                        <p className="text-[#8d9aa7]">{p.csPerMin}/m</p>
+                                    </div>
+
+                                    <p>{p.vision}<span className="lg:hidden text-[#5b6875]"> vision</span></p>
+
+                                    <div className="w-full lg:w-auto flex flex-wrap gap-1">
+                                        {p.items.map((item, slot) =>
+                                            item === 0
+                                                ? <div key={slot} className="w-6 h-6 rounded bg-black/30" />
+                                                : <img key={slot} src={`https://ddragon.leagueoflegends.com/cdn/${ddVersion}/img/item/${item}.png`} alt={`${item}`} className="w-6 h-6 rounded" />
+                                        )}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    ))}
+                </div>
+            )}
+                </div>
         ))}
         { visible < maxGames && (
             <button className="w-full rounded-md border border-[#202d3a] bg-[#0c1621] py-3 text-sm text-gray-400 hover:text-gray-200 cursor-pointer" onClick={() => setVisible(prev => prev + 20)}>
